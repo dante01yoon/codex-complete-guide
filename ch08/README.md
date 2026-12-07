@@ -32,10 +32,18 @@
 
 ## 08.3 API 요청 실습
 
-키 없이 쓸 수 있는 Open-Meteo 날씨 API로 요청과 응답을 확인했습니다. 터미널에서도 같은 요청을 보낼 수 있습니다.
+키 없이 쓸 수 있는 Open-Meteo 날씨 API에 코덱스가 직접 요청을 보내게 했습니다. 실습 폴더를 프로젝트로 연 새 채팅에서 다음처럼 요청했습니다.
+
+```text
+Open-Meteo 날씨 API로 서울의 현재 기온을 직접 요청해 보고, 요청 주소와 메서드, 상태 코드, 받은 JSON, 현재 기온이 들어 있는 위치를 차례로 보여줘.
+```
+
+코덱스는 20초 만에 아래 주소로 GET 요청을 보내 200 OK를 받았고, 현재 기온이 `current.temperature_2m`에, 단위가 `current_units.temperature_2m`에 들어 있다고 정리했습니다. 터미널에서도 같은 요청을 보낼 수 있습니다.
 
 ```sh
-curl "https://api.open-meteo.com/v1/forecast?latitude=37.55&longitude=127.0&current=temperature_2m,wind_speed_10m"
+curl "https://api.open-meteo.com/v1/forecast?latitude=37.5665&longitude=126.9780&current=temperature_2m&timezone=Asia%2FSeoul"
 ```
+
+## 08.4 구조화된 출력에서 눈여겨볼 점
 
 구조화된 출력은 형식만 보장합니다. 이번 실습에서 코덱스는 공식 자료로 확인한 서울 공공도서관 후보(`서울도서관`, `정독도서관`)를 코드에 함께 넣어 자치구까지 정확한 JSON(`"name": "서울도서관"`, `"district": "중구"`)을 얻었습니다. 실제 서비스에서도 믿을 수 있는 데이터를 함께 주거나 도구로 붙여 내용을 검증하세요.
