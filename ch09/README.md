@@ -53,6 +53,14 @@ $shadcn DESIGN.md 기준으로 블로그 홈 화면(머리글, 다크 모드 전
 @Vercel 이 블로그 홈을 Vercel 프로덕션으로 배포해줘(프로젝트 이름: blog-home). 배포 전 빌드를 확인하고, 완료되면 배포 주소를 내장 브라우저에서 390px·1280px로 확인해줘.
 ```
 
+### 09.2 21st.dev 컴포넌트 활용 시연
+
+`Stats cards with links` 1px 구분선 그리드를 `DESIGN.md`에 맞춰 `/about`에 적용(2분):
+
+```text
+21st.dev의 'Stats cards with links'(https://21st.dev/@ephraimduncan/components/stats-cards-with-links/stats-with-trending) 1px 구분선 그리드 구조를 참고해, DESIGN.md 색과 글꼴에 맞춰 /about 페이지에 블로그 현황 요약 카드(총 글 수·주제 수·최근 기록일)를 추가해줘. 개발 서버에서 화면을 확인하고 빌드 통과까지 검증해줘.
+```
+
 ### 09.3 공식 플러그인 시연
 
 Build Web Apps 콘셉트 이미지 생성(1분 14초) → 승인·구현(2분 40초):
