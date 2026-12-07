@@ -1,10 +1,10 @@
 # 8장 바이브 코딩과 에이전트 개발에 필요한 개발 지식
 
-『코덱스 완벽 가이드』 8장 실습 자료입니다. 챗GPT 앱(macOS, Codex CLI 0.160.0 내장)과 GPT-6.1-Sol(medium)로 진행했습니다. 작성 기준일은 2026년 10월 4일입니다.
+『코덱스 완벽 가이드』 8장 실습 자료입니다. 챗GPT 앱(macOS)과 GPT-6.2-Sol(medium)로 진행했습니다. 작성 기준일은 2026년 12월 7일입니다.
 
 | 파일 | 내용 |
 |---|---|
-| `recommend.mjs` | 08.4 구조화된 출력 예제. 오픈라우터 모델에게 서울 도서관을 추천받아 `name`, `district`, `reason` 세 칸의 JSON으로 받습니다. |
+| `recommend.mjs` | 08.4 구조화된 출력 예제. 오픈라우터 모델(`openai/gpt-4.1-nano`)에게 서울 도서관을 추천받아 `name`, `district`, `reason` 세 칸의 JSON으로 받습니다. |
 | `package.json` | 예제에 필요한 패키지(`openai`, `zod`) |
 
 ## 실행 방법
@@ -19,8 +19,16 @@
 
    ```sh
    npm install
-   node recommend.mjs
+   npm run recommend
    ```
+
+## 책에서 사용한 프롬프트
+
+챗GPT 앱에서 실습 폴더를 프로젝트로 열고 새 채팅을 시작한 뒤 보냈습니다.
+
+```text
+.env.local의 OPENROUTER_API_KEY와 openai·zod 패키지로 서울 도서관 한 곳을 name, district, reason JSON 스키마로 추천받는 recommend.mjs를 만들어 실행해줘. 모델은 OpenRouter에서 구조화된 출력을 지원하는 저렴한 openai/ 모델로 골라줘.
+```
 
 ## 08.3 API 요청 실습
 
@@ -30,4 +38,4 @@
 curl "https://api.open-meteo.com/v1/forecast?latitude=37.55&longitude=127.0&current=temperature_2m,wind_speed_10m"
 ```
 
-구조화된 출력은 형식만 보장합니다. 책의 실습에서도 `district`에 자치구 대신 "서울"이 들어왔습니다. 실제 서비스에서는 믿을 수 있는 데이터를 도구로 붙여 내용을 검증하세요.
+구조화된 출력은 형식만 보장합니다. 이번 실습에서 코덱스는 공식 자료로 확인한 서울 공공도서관 후보(`서울도서관`, `정독도서관`)를 코드에 함께 넣어 자치구까지 정확한 JSON(`"name": "서울도서관"`, `"district": "중구"`)을 얻었습니다. 실제 서비스에서도 믿을 수 있는 데이터를 함께 주거나 도구로 붙여 내용을 검증하세요.

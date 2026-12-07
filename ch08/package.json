@@ -1,12 +1,11 @@
 {
-  "name": "web-basics",
+  "name": "ch08-demo",
   "private": true,
-  "type": "module",
   "scripts": {
     "recommend": "node recommend.mjs"
   },
   "dependencies": {
-    "openai": "^7.27.0",
-    "zod": "^4.6.5"
+    "openai": "^7.71.0",
+    "zod": "^4.6.7"
   }
 }
