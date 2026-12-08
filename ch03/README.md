@@ -19,9 +19,9 @@ index.html에서 승리를 판정하는 방법을 세 문장으로 설명해줘.
 
 ```sh
 codex exec --json -s read-only -m gpt-6-luna -c model_reasoning_effort=low "index.html에서 승리를 판정하는 방법을 세 문장으로 설명해줘. 파일은 수정하지 말아줘."
-codex exec --json -s read-only -m gpt-6.1-sol -c model_reasoning_effort=low "..."
-codex exec --json -s read-only -m gpt-6.1-sol -c model_reasoning_effort=xhigh "..."
-codex exec --json -s read-only -m gpt-6-astra -c model_reasoning_effort=high "..."
+codex exec --json -s read-only -m gpt-6.2-sol -c model_reasoning_effort=low "..."
+codex exec --json -s read-only -m gpt-6.2-sol -c model_reasoning_effort=xhigh "..."
+codex exec --json -s read-only -m gpt-6.2-astra -c model_reasoning_effort=high "..."
 ```
 
 `turn.completed` 줄의 `usage`에 입력·캐시·출력 토큰이 표시됩니다.

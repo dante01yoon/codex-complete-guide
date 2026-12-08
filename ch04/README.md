@@ -1,6 +1,6 @@
 # 4장 코덱스 CLI 고급 기능 활용하기
 
-Codex CLI 0.162.1(macOS)과 챗GPT 데스크톱 앱에서 실행한 실습 자료입니다. 작성 기준일은 2026년 10월 20일입니다.
+Codex CLI 0.174.0(macOS)과 챗GPT 데스크톱 앱에서 실행한 실습 자료입니다. 작성 기준일은 2026년 12월 7일입니다.
 
 | 폴더 | 내용 | 놓을 위치 |
 |---|---|---|
@@ -21,6 +21,6 @@ Codex CLI 0.162.1(macOS)과 챗GPT 데스크톱 앱에서 실행한 실습 자�
 
 | 실습 | 사용한 모델 | 권장 |
 |---|---|---|
-| [실습 02] 알림창 | GPT-6.1-Sol(medium) | 가벼운 모델로 충분 |
-| [실습 03] PR 사전 검사 | GPT-6.1-Sol(medium) | GPT-6.1-Sol(low~medium), 중요한 리뷰만 GPT-6-Astra |
-| [실습 04] 3D 레이싱 게임 | 계획 medium, 첫 구현 xhigh, 기능 추가·플레이 테스트 medium (GPT-6.1-Sol) | 첫 구현은 high~xhigh 또는 GPT-6-Astra |
+| [실습 02] 알림창 | GPT-6.2-Sol(medium) | 가벼운 모델로 충분 |
+| [실습 03] PR 사전 검사 | GPT-6.2-Sol(medium) | GPT-6.2-Sol(low~medium), 중요한 리뷰만 GPT-6.2-Astra |
+| [실습 04] 3D 레이싱 게임 | 계획 medium, 첫 구현 xhigh, 기능 추가·플레이 테스트 medium (GPT-6.2-Sol) | 첫 구현은 high~xhigh 또는 GPT-6.2-Astra |

@@ -4,4 +4,4 @@ model = "deepseek/deepseek-v4-flash"
 web_search = "disabled"
 
 [tui.model_availability_nux]
-"gpt-6.1-sol" = 4
+"gpt-6.2-sol" = 4

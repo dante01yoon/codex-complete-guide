@@ -20,7 +20,7 @@
 ```sh
 codex --profile fast
 codex -c model_reasoning_effort=low
-codex -m gpt-6-astra
+codex -m gpt-6.2-astra
 ```
 
 ### 02.2 추론 수준 비교
