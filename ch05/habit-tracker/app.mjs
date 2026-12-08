@@ -1,255 +1,324 @@
-import { localDateKey, streak, heatmapWeeks, displayDate } from './dates.mjs';
-import { STORAGE_KEY, readHabits, toggleRecord } from './model.mjs';
+import {
+  calendarDate, daySummary, heatmapWeeks, isEligible, localDateKey,
+  setCompletion, streak,
+} from './calendar.mjs';
 
-const $ = selector => document.querySelector(selector);
+const storageKey = 'habit-tracker.records.v1';
+const weekdayNames = ['월', '화', '수', '목', '금', '토', '일'];
+const fullDate = new Intl.DateTimeFormat('ko-KR', {
+  month: 'long', day: 'numeric', weekday: 'long', timeZone: 'UTC',
+});
+const shortDate = new Intl.DateTimeFormat('ko-KR', {
+  year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC',
+});
+
+const byId = (id) => document.getElementById(id);
+const dialog = byId('habit-dialog');
+const nameInput = byId('habit-name');
+const filter = byId('habit-filter');
+const grid = byId('heatmap');
 let habits = [];
 let today = localDateKey();
-let readable = true;
-let dialogHabitId = null;
-const error = $('#storage-error');
+let selectedDay = today;
+let selectedHabit = '';
+let editingId = '';
+let dialogMode = 'add';
+let dialogOpener;
 
-function storageError(message) {
-  error.textContent = message;
-  error.hidden = false;
-}
-
-try { habits = readHabits(localStorage.getItem(STORAGE_KEY)); }
-catch {
-  readable = false;
-  storageError('저장된 기록을 읽을 수 없습니다. 기존 데이터는 덮어쓰지 않았습니다. 브라우저의 저장 권한을 확인한 뒤 새로고침해 주세요.');
-}
-
-function commit(next, message) {
-  if (!readable) return false;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, habits: next }));
-  } catch {
-    storageError('기록을 저장하지 못했습니다. 변경은 적용하지 않았습니다. 브라우저의 저장 공간과 권한을 확인해 주세요.');
-    return false;
-  }
-  habits = next;
-  error.hidden = true;
-  render();
-  $('#announcement').textContent = message;
-  return true;
-}
-
-function node(tag, className, text) {
+function make(tag, className, value) {
   const element = document.createElement(tag);
   if (className) element.className = className;
-  if (text !== undefined) element.textContent = text;
+  if (value !== undefined) element.textContent = value;
   return element;
 }
 
-function button(text, className, action, habitId) {
-  const element = node('button', className, text);
-  element.type = 'button';
-  element.dataset.action = action;
-  element.dataset.habit = habitId;
-  element.disabled = !readable;
-  return element;
+function loadHabits() {
+  const saved = localStorage.getItem(storageKey);
+  if (saved === null) return [];
+  const records = JSON.parse(saved);
+  if (!Array.isArray(records) || records.some((habit) =>
+    !habit || typeof habit.id !== 'string' || typeof habit.name !== 'string' ||
+    typeof habit.createdOn !== 'string' || !habit.completed ||
+    typeof habit.completed !== 'object' || Array.isArray(habit.completed)
+  )) {
+    throw new Error('저장된 기록 형식이 올바르지 않습니다.');
+  }
+  return records;
 }
 
-function habitCard(habit) {
-  const card = node('article', 'habit-card');
-  card.dataset.habit = habit.id;
-  const top = node('div', 'card-top');
-  const done = habit.records.includes(today);
-  const toggle = button(done ? '✓' : '＋', 'today-toggle', 'today', habit.id);
-  toggle.setAttribute('aria-label', `${habit.name} 오늘 ${done ? '완료 취소' : '완료 체크'}`);
-  toggle.setAttribute('aria-pressed', String(done));
-  toggle.disabled ||= habit.createdAt > today;
-  const info = node('div', 'habit-info');
-  info.append(node('h3', '', habit.name), node('p', 'habit-status', done ? '오늘의 약속을 지켰어요' : '오늘의 한 칸을 기다리고 있어요'));
-  const streakLabel = node('div', 'streak');
-  const count = streak(habit.records, habit.createdAt, today);
-  streakLabel.setAttribute('aria-label', `연속 실천 ${count}일`);
-  streakLabel.append(node('strong', '', String(count)), node('span', '', '일 연속'));
-  top.append(toggle, info, streakLabel);
-  const actions = node('div', 'card-actions');
-  const edit = button('이름 수정', 'text-button', 'edit', habit.id);
-  edit.setAttribute('aria-label', `${habit.name} 이름 수정`);
-  const remove = button('삭제', 'text-button', 'delete', habit.id);
-  remove.setAttribute('aria-label', `${habit.name} 삭제`);
-  actions.append(edit, remove);
-  const section = node('div', 'heatmap-section');
-  const weeks = heatmapWeeks(habit.records, habit.createdAt, today);
-  const heading = node('div', 'heatmap-title');
-  heading.append(node('h4', '', '최근 12주'), node('span', 'date-range', `${displayDate(weeks[0][0].date)} — ${displayDate(today)}`));
-  const layout = node('div', 'heatmap-layout');
-  const weekdays = node('div', 'weekdays');
-  weekdays.setAttribute('aria-hidden', 'true');
-  for (const day of ['월', '화', '수', '목', '금', '토', '일']) weekdays.append(node('span', '', day));
-  const grid = node('div', 'heatmap');
-  grid.setAttribute('role', 'group');
-  grid.setAttribute('aria-label', `${habit.name} 최근 12주 기록`);
-  const statusNames = { done: '완료', missed: '미완료', before: '등록 전', future: '미래 날짜' };
-  for (const week of weeks) {
-    const column = node('div', 'week');
-    for (const cell of week) {
-      const day = button('', `day ${cell.status}${cell.date === today ? ' today' : ''}`, 'date', habit.id);
-      day.dataset.date = cell.date;
-      day.setAttribute('aria-label', `${cell.date} ${statusNames[cell.status]}${cell.date === today ? ' (오늘)' : ''}`);
-      day.title = `${cell.date} · ${statusNames[cell.status]}`;
-      day.setAttribute('aria-pressed', String(cell.status === 'done'));
-      day.disabled ||= cell.status === 'before' || cell.status === 'future';
-      column.append(day);
+function storageStatus(message = '') {
+  const status = byId('storage-status');
+  status.textContent = message || '브라우저에 저장';
+  status.classList.toggle('storage-error', Boolean(message));
+}
+
+function refreshHabits() {
+  try {
+    habits = loadHabits();
+    storageStatus();
+  } catch {
+    storageStatus('기록을 불러올 수 없어요');
+  }
+  render();
+}
+
+function changeHabits(update) {
+  try {
+    const records = loadHabits();
+    if (!update(records, localDateKey())) {
+      habits = records;
+      render();
+      return false;
     }
-    grid.append(column);
+    localStorage.setItem(storageKey, JSON.stringify(records));
+    habits = records;
+    storageStatus();
+    render();
+    return true;
+  } catch {
+    storageStatus('변경을 저장할 수 없어요');
+    render();
+    return false;
   }
-  layout.append(weekdays, grid);
-  const legend = node('div', 'legend');
-  for (const [className, label] of [['', '미완료'], ['done', '완료'], ['before', '등록 전'], ['today', '오늘']]) {
-    const item = node('span');
-    const swatch = node('i', `swatch ${className}`);
-    swatch.setAttribute('aria-hidden', 'true');
-    item.append(swatch, document.createTextNode(label));
-    legend.append(item);
+}
+
+function updateCompletion(id, day, checked) {
+  changeHabits((records, now) => {
+    const habit = records.find((record) => record.id === id);
+    return Boolean(habit && setCompletion(habit, day, now, checked));
+  });
+}
+
+function checkControl(habit, day, location) {
+  const label = make('label', 'check-control');
+  const input = make('input', 'habit-check');
+  input.type = 'checkbox';
+  input.checked = Boolean(habit.completed[day]);
+  input.dataset.focusKey = location + '-' + habit.id;
+  input.addEventListener('change', () => updateCompletion(habit.id, day, input.checked));
+  const mark = make('span', 'check-mark', '✓');
+  mark.setAttribute('aria-hidden', 'true');
+  label.append(input, mark, make('span', 'habit-name', habit.name));
+  return label;
+}
+
+function renderToday() {
+  const active = habits.filter((habit) => isEligible(habit, today, today));
+  const date = byId('today-date');
+  date.dateTime = today;
+  date.textContent = fullDate.format(calendarDate(today));
+
+  const { done, total } = daySummary(active, today, today);
+  byId('today-count').textContent = done + ' / ' + total;
+  const progress = byId('today-progress');
+  progress.max = total || 1;
+  progress.value = done;
+
+  byId('empty-checklist').hidden = active.length > 0;
+  const rows = active.map((habit) => {
+    const row = make('li', 'habit-row');
+    const badge = make('span', 'streak', streak(habit, today) + '일 연속');
+    const edit = make('button', 'icon-button', '⋯');
+    edit.type = 'button';
+    edit.dataset.focusKey = 'edit-' + habit.id;
+    edit.setAttribute('aria-label', habit.name + ' 관리');
+    edit.addEventListener('click', () => openHabitDialog(habit, edit));
+    row.append(checkControl(habit, today, 'today'), badge, edit);
+    return row;
+  });
+  byId('today-list').replaceChildren(...rows);
+}
+
+function renderFilter() {
+  if (!habits.some((habit) => habit.id === selectedHabit)) selectedHabit = '';
+  const options = [new Option('전체 습관', '')];
+  for (const habit of habits) {
+    const archived = habit.archivedOn && habit.archivedOn <= today;
+    options.push(new Option(habit.name + (archived ? ' (보관됨)' : ''), habit.id));
   }
-  const form = node('form', 'record-form');
-  form.dataset.habit = habit.id;
-  const label = node('label', '', '지난 기록');
-  label.htmlFor = `record-${habit.id}`;
-  const input = node('input');
-  input.type = 'date';
-  input.id = label.htmlFor;
-  input.name = 'date';
-  input.min = habit.createdAt;
-  input.max = today;
-  input.value = today;
-  input.required = true;
-  input.disabled = !readable || habit.createdAt > today;
-  input.setAttribute('aria-label', `${habit.name} 기록 날짜`);
-  const save = node('button', 'secondary', '체크 / 취소');
-  save.type = 'submit';
-  save.disabled = input.disabled;
-  form.append(label, input, save);
-  section.append(heading, layout, legend, form, node('p', 'heatmap-hint', '날짜 칸을 누르면 체크하거나 취소할 수 있어요.'));
-  card.append(top, actions, section);
-  return card;
+  filter.replaceChildren(...options);
+  filter.value = selectedHabit;
+  byId('partial-legend').hidden = Boolean(selectedHabit);
+}
+
+function heatmapTone({ status, done, total }) {
+  if (status !== 'tracked') return status;
+  if (!done) return 'zero';
+  if (done === total) return 'full';
+  if (done / total >= 2 / 3) return 'high';
+  return done / total >= 1 / 3 ? 'medium' : 'low';
+}
+
+function summaryLabel({ status, done, total }) {
+  if (status === 'future') return '예정 날짜';
+  if (status === 'empty') return '대상 습관 없음';
+  return done + '/' + total + ' 완료';
+}
+
+function renderHeatmap(visibleHabits) {
+  const weeks = heatmapWeeks(today);
+  const start = weeks[0][0];
+  const end = weeks.at(-1).at(-1);
+  byId('heatmap-range').textContent = shortDate.format(calendarDate(start)) +
+    ' – ' + shortDate.format(calendarDate(end));
+  if (selectedDay < start || selectedDay > today) selectedDay = today;
+
+  const cells = [make('span', 'calendar-corner')];
+  let previousMonth;
+  for (const week of weeks) {
+    const lastDay = calendarDate(week.at(-1));
+    const month = lastDay.getUTCMonth() + 1;
+    cells.push(make('span', 'month-label', previousMonth === month ? '' : month + '월'));
+    previousMonth = month;
+  }
+  weekdayNames.forEach((weekday, index) => {
+    cells.push(make('span', 'weekday-label', weekday));
+    for (const week of weeks) {
+      const day = week[index];
+      const summary = daySummary(visibleHabits, day, today);
+      const label = fullDate.format(calendarDate(day)) + ', ' + summaryLabel(summary);
+      const cell = make('button', 'heat-cell');
+      cell.type = 'button';
+      cell.dataset.day = day;
+      cell.dataset.focusKey = 'day-' + day;
+      cell.dataset.tone = heatmapTone(summary);
+      cell.disabled = summary.status === 'future';
+      cell.title = label;
+      cell.setAttribute('aria-label', label);
+      cell.setAttribute('aria-pressed', String(day === selectedDay));
+      if (day === today) cell.setAttribute('aria-current', 'date');
+      if (summary.status === 'tracked') {
+        const count = make('span', 'cell-count', summary.done + '/' + summary.total);
+        count.setAttribute('aria-hidden', 'true');
+        cell.append(count);
+      }
+      cells.push(cell);
+    }
+  });
+  grid.replaceChildren(...cells);
+}
+
+function renderSelectedDay(visibleHabits) {
+  const date = fullDate.format(calendarDate(selectedDay));
+  byId('day-heading').textContent = date + (selectedDay === today ? ' · 오늘' : '');
+  const eligible = visibleHabits.filter((habit) => isEligible(habit, selectedDay, today));
+  const summary = daySummary(eligible, selectedDay, today);
+  byId('day-count').textContent = eligible.length ? summaryLabel(summary) : '';
+  const empty = byId('day-empty');
+  empty.hidden = eligible.length > 0;
+  empty.textContent = '이 날짜에는 체크할 습관이 없어요.';
+  byId('day-list').replaceChildren(...eligible.map((habit) => {
+    const row = make('li');
+    row.append(checkControl(habit, selectedDay, 'detail'));
+    return row;
+  }));
 }
 
 function render() {
-  const active = document.activeElement;
-  const focus = active?.dataset.action ? { habit: active.dataset.habit, action: active.dataset.action, date: active.dataset.date } : null;
-  today = localDateKey();
-  $('#today-label').textContent = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date());
-  const completed = habits.filter(habit => habit.records.includes(today)).length;
-  $('#done-count').textContent = completed;
-  $('#total-count').textContent = ` / ${habits.length}개 완료`;
-  $('#habit-count').textContent = habits.length;
-  const percent = habits.length ? Math.round(completed / habits.length * 100) : 0;
-  $('.progress').setAttribute('aria-valuenow', percent);
-  $('#progress-fill').style.width = `${percent}%`;
-  $('#summary-message').textContent = !habits.length ? '첫 번째 습관을 추가해 보세요' : completed === habits.length ? '오늘의 약속을 모두 지켰어요!' : '한 칸씩, 나만의 속도로 채워요';
-  $('#habits').replaceChildren(...habits.map(habitCard));
-  $('#empty-state').hidden = habits.length > 0 || !readable;
-  $('#habit-name').disabled = !readable;
-  $('#add-form button').disabled = !readable;
-  if (focus) {
-    const target = [...document.querySelectorAll('button[data-action]')].find(b => b.dataset.habit === focus.habit && b.dataset.action === focus.action && b.dataset.date === focus.date);
-    target?.focus({ preventScroll: true });
+  const focusKey = document.activeElement.dataset.focusKey;
+  const now = localDateKey();
+  if (selectedDay === today) selectedDay = now;
+  today = now;
+  const visibleHabits = selectedHabit ? habits.filter((habit) => habit.id === selectedHabit) : habits;
+  renderToday();
+  renderFilter();
+  renderHeatmap(visibleHabits);
+  renderSelectedDay(visibleHabits);
+  if (focusKey) document.querySelector('[data-focus-key="' + CSS.escape(focusKey) + '"]')
+    ?.focus({ preventScroll: true });
+}
+
+function configureDialog(mode) {
+  dialogMode = mode;
+  const archiving = mode === 'archive';
+  byId('dialog-heading').textContent = { add: '습관 추가', edit: '습관 이름 수정', archive: '습관 보관' }[mode];
+  byId('name-field').hidden = archiving;
+  nameInput.disabled = archiving;
+  byId('archive-note').hidden = !archiving;
+  byId('archive-habit').hidden = mode !== 'edit';
+  byId('save-habit').textContent = { add: '추가', edit: '저장', archive: '보관' }[mode];
+  byId('form-error').hidden = true;
+}
+
+function openHabitDialog(habit, opener) {
+  dialogOpener = opener;
+  editingId = habit?.id || '';
+  nameInput.value = habit?.name || '';
+  configureDialog(habit ? 'edit' : 'add');
+  dialog.showModal();
+  nameInput.focus();
+}
+
+byId('add-habit').addEventListener('click', (event) => openHabitDialog(null, event.currentTarget));
+byId('cancel-dialog').addEventListener('click', () => {
+  if (dialogMode === 'archive') {
+    configureDialog('edit');
+    byId('archive-habit').focus();
+  } else {
+    dialog.close();
   }
-}
-
-function refreshDay() {
-  if (today !== localDateKey()) render();
-}
-
-function toggle(habit, date) {
-  refreshDay();
-  try {
-    const updated = toggleRecord(habit, date, today);
-    return commit(habits.map(item => item.id === habit.id ? updated : item), `${habit.name} · ${displayDate(date)} ${updated.records.includes(date) ? '완료로 기록했어요.' : '완료를 취소했어요.'}`);
-  } catch (e) { $('#announcement').textContent = e.message; return false; }
-}
-
-$('#add-form').addEventListener('submit', event => {
-  event.preventDefault();
-  const input = $('#habit-name');
-  const name = input.value.trim();
-  if (!name) { input.setCustomValidity('습관 이름을 입력해 주세요.'); input.reportValidity(); return; }
-  refreshDay();
-  if (commit([...habits, { id: crypto.randomUUID(), name, createdAt: today, records: [] }], `${name} 습관을 추가했어요.`)) input.value = '';
-  input.focus();
 });
-for (const input of [$('#habit-name'), $('#edit-name')]) input.addEventListener('input', () => input.setCustomValidity(''));
-
-$('#habits').addEventListener('click', event => {
-  const target = event.target.closest('button[data-action]');
-  if (!target || target.disabled) return;
-  const habit = habits.find(item => item.id === target.dataset.habit);
-  if (!habit) return;
-  if (target.dataset.action === 'today') { refreshDay(); toggle(habit, today); }
-  else if (target.dataset.action === 'date') toggle(habit, target.dataset.date);
-  else {
-    dialogHabitId = habit.id;
-    if (target.dataset.action === 'edit') {
-      $('#edit-name').setCustomValidity('');
-      $('#edit-name').value = habit.name;
-      $('#edit-dialog').showModal();
-      $('#edit-name').select();
+byId('archive-habit').addEventListener('click', () => {
+  configureDialog('archive');
+  byId('cancel-dialog').focus();
+});
+dialog.addEventListener('close', () => {
+  const opener = dialogOpener;
+  if (opener?.isConnected) {
+    opener.focus();
+  } else {
+    const replacement = editingId && document.querySelector('[data-focus-key="edit-' + CSS.escape(editingId) + '"]');
+    (replacement || byId('add-habit')).focus();
+  }
+});
+byId('habit-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const name = nameInput.value.trim();
+  const error = byId('form-error');
+  if (dialogMode !== 'archive' && !name) {
+    error.textContent = '습관 이름을 입력해 주세요.';
+    error.hidden = false;
+    nameInput.focus();
+    return;
+  }
+  const saved = changeHabits((records, now) => {
+    if (dialogMode === 'add') {
+      records.push({ id: crypto.randomUUID(), name, createdOn: now, completed: {} });
     } else {
-      $('#delete-description').textContent = `“${habit.name}” 습관을 삭제합니다.`;
-      $('#delete-dialog').showModal();
-      $('#delete-dialog [data-close]').focus();
+      const habit = records.find((record) => record.id === editingId);
+      if (!habit || !isEligible(habit, now, now)) return false;
+      if (dialogMode === 'archive') habit.archivedOn = now;
+      else habit.name = name;
     }
+    return true;
+  });
+  if (saved) {
+    dialog.close();
+  } else {
+    error.textContent = '변경사항을 저장할 수 없어요. 기록을 확인하고 다시 시도해 주세요.';
+    error.hidden = false;
   }
 });
 
-$('#habits').addEventListener('submit', event => {
-  if (!event.target.matches('.record-form')) return;
-  event.preventDefault();
-  const habit = habits.find(item => item.id === event.target.dataset.habit);
-  const input = event.target.elements.date;
-  const date = input.value;
-  const inputId = input.id;
-  if (habit && toggle(habit, date)) {
-    const replacement = document.getElementById(inputId);
-    replacement.value = date;
-    replacement.focus({ preventScroll: true });
-  }
+filter.addEventListener('change', () => {
+  selectedHabit = filter.value;
+  render();
 });
+grid.addEventListener('click', (event) => {
+  const cell = event.target.closest('button[data-day]');
+  if (!cell) return;
+  selectedDay = cell.dataset.day;
+  render();
+});
+window.addEventListener('storage', (event) => {
+  if (event.key === storageKey || event.key === null) refreshHabits();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshHabits();
+});
+window.addEventListener('focus', refreshHabits);
+window.setInterval(() => {
+  if (localDateKey() !== today) render();
+}, 1_000);
 
-for (const close of document.querySelectorAll('[data-close]')) close.addEventListener('click', () => close.closest('dialog').close());
-function focusHabitAction(action) {
-  const target = [...document.querySelectorAll('button[data-action]')].find(b => b.dataset.habit === dialogHabitId && b.dataset.action === action);
-  (target ?? $('#habit-name')).focus({ preventScroll: true });
-}
-$('#edit-form').addEventListener('submit', event => {
-  event.preventDefault();
-  const input = $('#edit-name');
-  const name = input.value.trim();
-  if (!name) { input.setCustomValidity('습관 이름을 입력해 주세요.'); input.reportValidity(); return; }
-  if (commit(habits.map(habit => habit.id === dialogHabitId ? { ...habit, name } : habit), '습관 이름을 수정했어요.')) {
-    $('#edit-dialog').close();
-    focusHabitAction('edit');
-  }
-});
-$('#confirm-delete').addEventListener('click', () => {
-  if (commit(habits.filter(habit => habit.id !== dialogHabitId), '습관과 관련 기록을 삭제했어요.')) {
-    $('#delete-dialog').close();
-    $('#habit-name').focus();
-  }
-});
-
-// 다른 탭의 변경을 반영해 오래된 상태로 저장하는 일을 줄인다.
-window.addEventListener('storage', event => {
-  if (event.key !== STORAGE_KEY && event.key !== null) return;
-  try {
-    const next = readHabits(localStorage.getItem(STORAGE_KEY));
-    habits = next;
-    readable = true;
-    error.hidden = true;
-    for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
-    render();
-  } catch {
-    readable = false;
-    storageError('다른 탭에서 변경된 기록을 읽을 수 없습니다. 기존 데이터를 덮어쓰지 않도록 편집을 멈췄습니다.');
-    render();
-  }
-});
-window.addEventListener('focus', refreshDay);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDay(); });
-setInterval(refreshDay, 15_000);
-render();
+refreshHabits();

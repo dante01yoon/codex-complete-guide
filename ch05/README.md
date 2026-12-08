@@ -4,15 +4,15 @@
 
 | 경로 | 내용 |
 |---|---|
-| [habit-tracker](habit-tracker/) | [실습 05] 습관 트래커 완성본. `AGENTS.md`, 날짜 계산(`dates.mjs`)과 테스트, 다크 모드, 인계 노트(`docs/NOTES.md`) 포함 |
+| [habit-tracker](habit-tracker/) | [실습 05] 습관 트래커 완성본. `AGENTS.md`, 날짜 계산(`calendar.mjs`)과 테스트(`calendar.test.mjs`), 다크 모드(`theme.js`), 인계 노트(`docs/NOTES.md`) 포함 |
 | [meta-prompt.md](meta-prompt.md) | 05.4에서 쓴 메타 프롬프트를 다시 쓸 수 있게 일반화한 것 |
 
 ## 실행
 
 ```sh
 cd habit-tracker
-node server.mjs      # http://127.0.0.1:5173
-node --test          # 날짜 계산·테마 테스트
+python3 -m http.server 8765 --bind 127.0.0.1   # http://127.0.0.1:8765
+node --test                                    # 날짜 계산 자동 테스트 (7개)
 ```
 
 ## 실습에 사용한 모델
