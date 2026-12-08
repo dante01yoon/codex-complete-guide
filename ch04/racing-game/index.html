@@ -3,163 +3,34 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f8f6f0" />
-    <meta name="description" content="노을빛 서킷에서 즐기는 3D 타임 어택. 당신의 가장 빠른 세 바퀴를 달려보세요." />
-    <title>OVAL CLUB — Sunset Circuit</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23f8f6f0'/%3E%3Cellipse cx='32' cy='32' rx='20' ry='14' fill='none' stroke='%239e411e' stroke-width='8' transform='rotate(-35 32 32)'/%3E%3C/svg%3E" />
-    <style>
-      @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700;800&display=swap');
-
-      :root { color-scheme: light; --ink: #202a30; --paper: #f8f6f0; --panel: #fffdf8; --muted: #536067; --orange: #9e411e; --line: #b8bfba; }
-      * { box-sizing: border-box; }
-      html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
-      body { background: var(--paper); color: var(--ink); font-family: 'Barlow', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; font-size: 14px; }
-      button { color: inherit; font: inherit; cursor: pointer; }
-      button:focus-visible { outline: 2px solid var(--orange); outline-offset: 5px; }
-      button:disabled { color: #707b7d; cursor: default; }
-      [hidden] { display: none !important; }
-      .topbar { height: 85px; display: flex; align-items: center; justify-content: space-between; padding: 0 32px; border-bottom: 1px solid var(--line); gap: 24px; }
-      .brand { display: flex; align-items: center; gap: 13px; }
-      .brand-mark { width: 38px; height: 26px; border: 7px solid var(--orange); border-radius: 50%; transform: rotate(-38deg); }
-      .brand-name { font-family: 'Barlow Condensed', sans-serif; font-size: 29px; font-weight: 700; letter-spacing: 1.5px; white-space: nowrap; }
-      .brand-name span { color: var(--orange); }
-      .circuit-label { display: flex; gap: 18px; align-items: center; }
-      .circuit-label .divider { height: 25px; width: 1px; background: var(--line); }
-      .eyebrow { color: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: 2px; }
-      .circuit-label strong { display: block; margin-top: 4px; font-size: 12px; font-weight: 500; letter-spacing: .6px; }
-      .session-tag { border: 1px solid #c79d7e; background: #f8e7d8; color: var(--orange); padding: 7px 10px; font-size: 10px; letter-spacing: 1.6px; font-weight: 600; white-space: nowrap; }
-      .top-actions { display: flex; align-items: center; gap: 18px; }
-      .top-button { border: 0; background: transparent; color: var(--ink); font-size: 12px; display: flex; align-items: center; gap: 8px; padding: 10px 0; }
-      .top-button svg { width: 16px; height: 16px; }
-      .top-button:hover { color: var(--orange); }
-      .viewport { position: relative; height: calc(100% - 133px); min-height: 230px; overflow: hidden; background: #dfebe8; }
-      #scene { width: 100%; height: 100%; display: block; outline: none; }
-      .vignette { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, #fffdf815 0%, transparent 30%, transparent 65%, #fffdf86b 100%); }
-      .hud { position: absolute; top: 27px; left: 30px; right: 30px; pointer-events: none; display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
-      .race-data { display: flex; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 3px 12px #26352c0a; }
-      .metric { padding: 17px 23px 19px; min-width: 166px; position: relative; }
-      .metric + .metric:before { content: ''; position: absolute; left: 0; top: 18px; bottom: 18px; width: 1px; background: var(--line); }
-      .metric:first-child { min-width: 115px; }
-      .metric-label { font-size: 9px; font-weight: 600; color: var(--muted); letter-spacing: 1.5px; display: flex; gap: 7px; align-items: center; }
-      .metric-label svg { width: 12px; height: 12px; color: var(--orange); }
-      .metric-value { display: block; margin-top: 7px; font-family: 'Barlow Condensed', sans-serif; font-size: 34px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: .8px; line-height: 1; }
-      .metric-value small { font-size: 21px; color: var(--muted); margin-left: 4px; }
-      #best-time { color: var(--orange); }
-      .map-panel { background: var(--panel); border: 1px solid var(--line); padding: 15px 17px 12px; width: 188px; }
-      .map-heading { display: flex; justify-content: space-between; align-items: center; font-size: 9px; font-weight: 600; letter-spacing: 1.5px; color: var(--muted); }
-      .live-dot { width: 5px; height: 5px; background: #356044; border-radius: 50%; }
-      #minimap { display: block; width: 152px; height: 100px; margin: 5px 0; }
-      .map-caption { border-top: 1px solid var(--line); padding-top: 9px; display: flex; justify-content: space-between; color: var(--muted); font-size: 9px; font-weight: 600; letter-spacing: .6px; }
-      .map-caption span:last-child { color: var(--ink); }
-      .location { position: absolute; left: 32px; bottom: 160px; pointer-events: none; display: flex; gap: 8px; align-items: center; padding: 6px 8px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); font-size: 10px; font-weight: 600; letter-spacing: 2px; }
-      .location:before { content: ''; width: 15px; height: 1px; background: var(--orange); }
-      .speed-panel { position: absolute; bottom: 27px; left: 30px; padding: 16px 21px 15px; background: var(--panel); width: 220px; border: 1px solid var(--line); }
-      .speed-heading { display: flex; justify-content: space-between; font-size: 9px; font-weight: 600; letter-spacing: 1.7px; color: var(--muted); }
-      .gear { color: #356044; }
-      .speed-reading { display: flex; align-items: baseline; gap: 9px; margin-top: 1px; }
-      #speed { font-family: 'Barlow Condensed', sans-serif; font-size: 65px; line-height: 1.1; font-weight: 600; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
-      .speed-unit { color: var(--muted); font-size: 10px; letter-spacing: 1px; }
-      .speed-track { display: flex; gap: 4px; height: 4px; margin-top: 8px; }
-      .speed-track i { flex: 1; background: #d3d8d2; transition: background .12s; transform: skew(-18deg); }
-      .speed-track i.active { background: var(--orange); }
-      .track-status { position: absolute; right: 30px; bottom: 28px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); text-align: right; color: var(--ink); }
-      .track-status .status-dot { width: 7px; height: 7px; background: #356044; border-radius: 50%; }
-      .track-status strong { font-size: 11px; letter-spacing: 1px; font-weight: 500; }
-      .track-status small { color: var(--muted); display: block; margin-top: 4px; font-size: 10px; }
-      .track-status.offroad .status-dot { background: var(--orange); }
-      .start-hint { position: absolute; left: 50%; bottom: 42px; transform: translateX(-50%); text-align: center; pointer-events: none; white-space: nowrap; }
-      .start-hint p { margin: 0 0 8px; padding: 4px 10px; background: var(--panel); border: 1px solid var(--line); font-family: 'Barlow Condensed', sans-serif; font-size: 28px; letter-spacing: 3px; font-weight: 600; }
-      .start-hint span { display: inline-block; background: var(--panel); border: 1px solid var(--line); padding: 9px 15px; font-size: 11px; color: var(--muted); letter-spacing: .4px; }
-      .start-hint b { color: var(--orange); font-weight: 700; }
-      .countdown { position: absolute; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 200px; padding: 20px; text-align: center; pointer-events: none; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 20px #26352c12; }
-      .countdown strong { display: block; font-family: 'Barlow Condensed', sans-serif; font-size: 120px; font-weight: 600; line-height: 1.1; color: var(--orange); }
-      .countdown small { display: block; margin-top: 8px; color: var(--muted); font-size: 11px; }
-      .toast { position: absolute; top: 147px; left: 50%; transform: translateX(-50%); padding: 11px 20px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--orange); color: var(--ink); font-size: 12px; pointer-events: none; white-space: nowrap; }
-      .footer { height: 48px; display: flex; justify-content: space-between; align-items: center; padding: 0 32px; gap: 20px; }
-      .controls { display: flex; gap: 22px; color: var(--muted); font-size: 10px; }
-      .control { display: flex; align-items: center; gap: 7px; }
-      kbd { font-family: 'Barlow', sans-serif; min-width: 19px; height: 20px; display: inline-flex; justify-content: center; align-items: center; padding: 0 4px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px; font-size: 10px; }
-      .footer-note { font-size: 9px; letter-spacing: 1.5px; color: var(--muted); white-space: nowrap; }
-      .footer-note span { color: var(--orange); margin-right: 8px; }
-      .overlay { position: absolute; inset: 0; z-index: 5; background: #f8f6f0ba; backdrop-filter: blur(5px); display: grid; place-items: center; padding: 20px; }
-      .dialog { width: 420px; max-width: 100%; max-height: 100%; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); padding: 32px; box-shadow: 0 8px 30px #26352c12; }
-      .dialog .eyebrow { color: var(--orange); }
-      .dialog h1 { font-family: 'Barlow Condensed', sans-serif; font-size: 48px; font-weight: 600; margin: 8px 0 5px; line-height: 1; letter-spacing: 1px; }
-      .dialog p { color: var(--muted); font-size: 12px; line-height: 1.8; margin-bottom: 22px; }
-      .result-total { display: flex; align-items: baseline; justify-content: space-between; border-block: 1px solid var(--line); padding: 18px 0; margin-top: 24px; }
-      .result-total span { font-size: 10px; color: var(--muted); letter-spacing: 1.5px; }
-      .result-total strong { font-family: 'Barlow Condensed', sans-serif; font-size: 42px; font-weight: 500; font-variant-numeric: tabular-nums; }
-      .lap-results { list-style: none; padding: 6px 0 12px; margin: 0; }
-      .lap-results li { display: flex; justify-content: space-between; align-items: center; margin-top: 13px; font-size: 12px; color: var(--muted); }
-      .lap-results strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-      .result-best { color: var(--orange) !important; margin-top: 6px !important; }
-      .primary-button { width: 100%; padding: 14px; background: #f6d8ba; color: var(--ink); border: 1px solid #bb8a64; font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: space-between; }
-      .primary-button:hover { background: #edc7a0; }
-      .secondary-button { width: 100%; background: transparent; border: 1px solid var(--line); padding: 12px; margin-top: 10px; font-size: 12px; color: var(--muted); }
-      .error-panel { position: absolute; inset: 0; display: grid; place-items: center; background: var(--paper); z-index: 10; padding: 24px; }
-      .error-panel div { max-width: 420px; }
-      .error-panel h1 { font-size: 24px; color: var(--orange); }
-      .error-panel p { color: var(--muted); line-height: 1.8; }
-      @media (min-width: 1600px) { .hud { top: 35px; left: 40px; right: 40px; } .speed-panel { left: 40px; bottom: 35px; } }
-      @media (max-width: 1000px) { .topbar { padding-inline: 22px; } .circuit-label .divider, .session-tag { display: none; } .hud { left: 22px; right: 22px; top: 22px; } .metric { min-width: 145px; padding-inline: 18px; } .speed-panel { left: 22px; } .footer { padding-inline: 22px; } .footer-note { display: none; } .location { left: 24px; } .start-hint { left: 57%; } }
-      @media (max-width: 700px) { .topbar { height: 68px; padding-inline: 16px; gap: 10px; } .brand-name { font-size: 23px; } .brand-mark { width: 29px; height: 21px; border-width: 5px; } .brand { gap: 9px; } .circuit-label { display: none; } .top-actions { gap: 15px; } .top-button { font-size: 10px; } .viewport { height: calc(100% - 116px); } .hud { left: 14px; right: 14px; top: 14px; } .metric { padding: 13px 12px; min-width: 113px; } .metric:first-child { min-width: 75px; } .metric-value { font-size: 28px; } .metric-value small { font-size: 17px; } .metric-label { font-size: 8px; letter-spacing: .5px; } .map-panel { position: absolute; right: 0; top: 96px; width: 116px; padding: 10px; } #minimap { width: 94px; height: 65px; margin: 0; } .map-heading { font-size: 7px; } .map-caption { display: none; } .speed-panel { bottom: 18px; left: 14px; width: 157px; padding: 12px 14px; } #speed { font-size: 51px; } .speed-heading { font-size: 8px; } .location { left: 16px; bottom: 132px; font-size: 8px; } .start-hint { left: auto; right: 14px; bottom: 75px; transform: none; } .start-hint p { font-size: 21px; letter-spacing: 1px; } .start-hint span { font-size: 9px; padding: 7px 10px; } .track-status { right: 15px; bottom: 20px; } .track-status strong { font-size: 9px; } .track-status small { font-size: 9px; } .footer { padding-inline: 14px; } .controls { gap: 12px; font-size: 9px; } .control { gap: 4px; } .control .alternative { display: none; } .toast { top: 109px; font-size: 10px; padding: 10px 12px; } .dialog { padding: 24px; } }
-      @media (max-height: 570px) { .topbar { height: 58px; } .viewport { height: calc(100% - 100px); } .footer { height: 42px; } .hud { top: 14px; } .metric { padding-block: 11px; } .map-panel { padding-block: 8px; } #minimap { height: 65px; } .speed-panel { bottom: 14px; padding-block: 8px; } #speed { font-size: 43px; } .location { display: none; } .start-hint { bottom: 25px; } .dialog h1 { font-size: 34px; } .dialog { padding: 22px; } .result-total { margin-top: 10px; padding-block: 8px; } .lap-results li { margin-top: 8px; } }
-      @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-      @page { size: A4 landscape; margin: 10mm; }
-      @media print {
-        html, body { width: 100%; height: 185mm; overflow: visible; }
-        body { background: #fff; color: #111; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-        .topbar { height: 20mm; }
-        .viewport { height: 150mm; min-height: 0; break-inside: avoid; }
-        .footer { height: 12mm; }
-        .race-data, .map-panel, .speed-panel, .location, .track-status, .start-hint p, .start-hint span, .countdown, .toast, .dialog, kbd { background: #fff; box-shadow: none; }
-        .vignette { display: none; }
-        .overlay { background: #ffffffd9; backdrop-filter: none; }
-      }
-    </style>
-    <script type="importmap">
-      { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js" } }
-    </script>
+    <meta name="theme-color" content="#edf5fb" />
+    <title>Sunset Oval · 3D 레이싱</title>
   </head>
   <body>
-    <header class="topbar">
-      <div class="brand" aria-label="Oval Club"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">OVAL <span>CLUB</span></span></div>
-      <div class="circuit-label"><span class="session-tag">TIME ATTACK</span><span class="divider"></span><div><span class="eyebrow">SUNSET CIRCUIT</span><strong>하나의 서킷. 당신의 가장 빠른 세 바퀴.</strong></div></div>
-      <nav class="top-actions" aria-label="경기 제어">
-        <button class="top-button" id="pause-button" type="button" aria-label="일시정지 (P 또는 Esc)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M7 4v12M13 4v12"/></svg><span>일시정지</span></button>
-        <button class="top-button" id="restart-button" type="button" aria-label="다시 시작 (R)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 8a6 6 0 1 1 0 5M4 3v5h5"/></svg><span>다시 시작</span></button>
-      </nav>
-    </header>
-    <main class="viewport" id="viewport" aria-label="3D 레이싱 게임">
-      <canvas id="scene" aria-label="노을빛 타원형 서킷과 플레이어 자동차"></canvas>
-      <div class="vignette"></div>
-      <div class="hud">
-        <div class="race-data" aria-label="실시간 경기 기록">
-          <div class="metric"><span class="metric-label">LAP / 바퀴</span><span class="metric-value"><span id="lap">01</span><small>/ 03</small></span></div>
-          <div class="metric"><span class="metric-label">LAP TIME / 랩 타임</span><time class="metric-value" id="lap-time">00:00.000</time></div>
-          <div class="metric"><span class="metric-label"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m8 1 2.1 4.2 4.7.7-3.4 3.3.8 4.7L8 11.7 3.8 14l.8-4.8L1.2 6l4.7-.7Z"/></svg>BEST / 최고 랩</span><time class="metric-value" id="best-time">--:--.---</time></div>
+    <main class="game">
+      <canvas id="track" aria-label="차량 뒤에서 바라보는 3D 타원형 트랙"></canvas>
+      <header class="hud">
+        <h1>Sunset <span>Oval</span></h1>
+        <dl class="metrics">
+          <div><dt>현재 바퀴</dt><dd id="lap">1 / 3</dd></div>
+          <div><dt>경과 시간</dt><dd id="time">00:00.000</dd></div>
+        </dl>
+      </header>
+      <p id="notice" class="notice" role="status">↑ 키를 눌러 출발</p>
+      <footer class="controls" aria-label="조작 방법">
+        <span><kbd>↑</kbd> 가속</span>
+        <span><kbd>↓</kbd> 브레이크</span>
+        <span><kbd>←</kbd> <kbd>→</kbd> 조향</span>
+      </footer>
+      <section id="result" class="overlay" aria-labelledby="result-title" hidden>
+        <div class="panel">
+          <h2 id="result-title">3바퀴 완주</h2>
+          <p>최종 기록</p>
+          <div id="final-time" class="final-time"></div>
+          <button id="retry" type="button">다시 달리기 <span aria-hidden="true">↗</span></button>
         </div>
-        <aside class="map-panel" aria-label="서킷 미니맵"><div class="map-heading"><span>CIRCUIT 01</span><span class="live-dot"></span></div><canvas id="minimap" width="456" height="300" aria-label="트랙과 현재 차량 위치"></canvas><div class="map-caption"><span>OVAL · 3 LAPS</span><span id="progress">0% COMPLETE</span></div></aside>
-      </div>
-      <div class="location">SUNSET CIRCUIT &nbsp; / &nbsp; GOLDEN HOUR</div>
-      <aside class="speed-panel" aria-label="속도계"><div class="speed-heading"><span>SPEED / 속도</span><span class="gear" id="gear">N</span></div><div class="speed-reading"><span id="speed">000</span><span class="speed-unit">KM/H</span></div><div class="speed-track" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></aside>
-      <div class="start-hint" id="start-hint"><p>MAKE EVERY LAP COUNT.</p><span><b>W</b> 또는 <b>↑</b> 를 눌러 출발하세요</span></div>
-      <div class="countdown" id="countdown" role="status" aria-live="polite" aria-atomic="true" hidden><span class="eyebrow">GET READY</span><strong id="countdown-value">3</strong><small>카운트다운 후 출발</small></div>
-      <div class="track-status" id="track-status"><div><strong id="surface-label">READY TO RACE</strong><small id="surface-detail">세 바퀴, 하나의 새로운 기록.</small></div><span class="status-dot"></span></div>
-      <div class="toast" id="toast" role="status" hidden></div>
-      <section class="overlay" id="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden><div class="dialog"><span class="eyebrow">TAKE A BREATHER</span><h1 id="pause-title">잠시, 피트 스톱.</h1><p>주행과 기록 측정을 일시정지했습니다.<br />준비되면 다시 서킷으로 돌아가세요.</p><button class="primary-button" id="resume-button" type="button"><span>계속 달리기</span><span aria-hidden="true">→</span></button><button class="secondary-button" id="pause-restart-button" type="button">처음부터 다시 시작</button></div></section>
-      <section class="overlay" id="finish-overlay" role="dialog" aria-modal="true" aria-labelledby="finish-title" hidden><div class="dialog"><span class="eyebrow">3 LAPS. ALL YOURS.</span><h1 id="finish-title">RACE COMPLETE.</h1><div class="result-total"><span>TOTAL TIME</span><strong id="total-time">00:00.000</strong></div><ol class="lap-results" id="lap-results"></ol><p class="result-best" id="result-best"></p><button class="primary-button" id="finish-restart-button" type="button"><span>한 번 더 달리기</span><span aria-hidden="true">↗</span></button></div></section>
-      <section class="error-panel" id="error-panel" role="alert" hidden><div><span class="eyebrow">OVAL CLUB</span><h1>서킷을 불러오지 못했습니다.</h1><p id="error-message">인터넷 연결과 브라우저의 WebGL 지원 여부를 확인한 뒤 새로고침해 주세요.</p></div></section>
+      </section>
     </main>
-    <footer class="footer"><div class="controls"><span class="control"><kbd>W</kbd><kbd>↑</kbd> 가속</span><span class="control"><kbd>S</kbd><kbd>↓</kbd> 브레이크</span><span class="control"><kbd>A</kbd><kbd>D</kbd><span class="alternative"><kbd>←</kbd><kbd>→</kbd></span> 조향</span><span class="control"><kbd>P</kbd> 일시정지</span><span class="control"><kbd>R</kbd> 재시작</span></div><span class="footer-note"><span>●</span> JUST YOU & THE CIRCUIT</span></footer>
-    <script type="module">
-      import('./main.js').catch((error) => {
-        console.error(error);
-        document.getElementById('error-panel').hidden = false;
-        document.getElementById('error-message').textContent = location.protocol === 'file:'
-          ? '로컬 웹 서버로 실행해 주세요. 이 폴더에서 python3 -m http.server 8000을 실행한 뒤 http://localhost:8000에 접속하세요.'
-          : '인터넷 연결 및 브라우저의 WebGL 2 지원 여부를 확인한 뒤 새로고침해 주세요.';
-      });
-    </script>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

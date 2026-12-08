@@ -1,179 +1,213 @@
-const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
-const MAPLIBRE_URL = 'https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.mjs';
-const INITIAL_VIEW = { center: [126.909, 37.565], zoom: 14.75, pitch: 56, bearing: -24 };
-const NATIONAL_VIEW = { center: [127.8, 36.15], zoom: 6.3 };
-const BOOKS_PER_METER = 2500;
-const PILLAR_RADIUS = 22;
-const PILLAR_LAYER = 'library-pillars';
-const DOT_LAYER = 'library-dots';
-const VOLUME_COLOR = ['interpolate', ['linear'], ['get', 'books'],
-  0, '#148162', 25000, '#08a477', 100000, '#04bf8a', 350000, '#008058'];
+// Library counts are shown as a linear height. The height is a display scale, not an elevation.
+const metersPerBook = 0.04;
+const halfWidthMeters = 160;
+const cameraPitch = 55;
+const cameraBearing = -12;
+const degreesPerMeter = 1 / 111_320;
+const sourceId = 'libraries';
+const columnLayer = 'library-columns';
+const pointLayer = 'library-points';
 
-function feature(geometry, properties) {
-  return { type: 'Feature', geometry, properties };
+const mapLabels = [
+  ['서울', 37.63, 126.71], ['경기', 37.18, 127.13], ['강원', 37.74, 128.32],
+  ['충남', 36.40, 126.53], ['충북', 36.87, 127.99], ['경북', 36.56, 128.82],
+  ['전북', 35.64, 127.07], ['대구', 35.84, 128.85], ['전남', 34.84, 126.64],
+  ['경남', 35.54, 128.05], ['부산', 35.08, 129.31], ['제주', 33.24, 126.59],
+];
+
+function featureCollection(features) {
+  return {type: 'FeatureCollection', features};
 }
 
-function collection(features = []) {
-  return { type: 'FeatureCollection', features };
+export function libraryFeatures({id, location, bookCount}) {
+  if (!location) return [];
+
+  const [lat, lng] = location;
+  const properties = {id, height: (bookCount ?? 0) * metersPerBook};
+  const shape = {type: 'Feature', properties};
+  const dLat = halfWidthMeters * degreesPerMeter;
+  const dLng = dLat / Math.cos(lat * Math.PI / 180);
+  const west = lng - dLng;
+  const east = lng + dLng;
+  const south = lat - dLat;
+  const north = lat + dLat;
+
+  return [
+    {...shape, geometry: {type: 'Point', coordinates: [lng, lat]}},
+    {...shape, geometry: {type: 'Polygon', coordinates: [
+      [[west, south], [east, south], [east, north], [west, north], [west, south]],
+    ]}},
+  ];
 }
 
-function pillarFootprint([longitude, latitude]) {
-  const dLat = PILLAR_RADIUS / 111320;
-  const dLng = dLat / Math.cos(latitude * Math.PI / 180);
-  const ring = Array.from({ length: 8 }, (_, index) => {
-    const angle = index * Math.PI / 4;
-    return [longitude + dLng * Math.cos(angle), latitude + dLat * Math.sin(angle)];
-  });
-  ring.push(ring[0]);
-  return { type: 'Polygon', coordinates: [ring] };
-}
-
-function lngLat(library) {
-  const [latitude, longitude] = library.coordinates;
-  return [longitude, latitude];
-}
-
-function styleLibraryLayers(map) {
-  const buildings = map.getStyle().layers.find((layer) =>
-    layer.type === 'fill-extrusion' && layer['source-layer'] === 'building');
-  if (buildings) {
-    map.setPaintProperty(buildings.id, 'fill-extrusion-color', '#c3cdc7');
-    map.setPaintProperty(buildings.id, 'fill-extrusion-opacity', 1);
-  }
-
-  map.addSource(PILLAR_LAYER, { type: 'geojson', data: collection() });
-  map.addSource(DOT_LAYER, { type: 'geojson', data: collection() });
-  const firstLabel = map.getStyle().layers.find((layer) =>
-    layer.type === 'symbol' && layer.layout?.['text-field']);
-
-  map.addLayer({
-    id: DOT_LAYER,
-    type: 'circle',
-    source: DOT_LAYER,
-    paint: {
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 6, 2, 12, 3.5, 16, 4],
-      'circle-color': VOLUME_COLOR,
-      'circle-stroke-color': '#f1fffa',
-      'circle-stroke-width': 0.8,
-      'circle-opacity': 0.93
-    }
-  }, firstLabel?.id);
-
-  map.addLayer({
-    id: PILLAR_LAYER,
-    type: 'fill-extrusion',
-    source: PILLAR_LAYER,
-    minzoom: 11,
-    paint: {
-      'fill-extrusion-color': VOLUME_COLOR,
-      'fill-extrusion-height': ['get', 'height'],
-      'fill-extrusion-base': 0,
-      'fill-extrusion-vertical-gradient': true
-    }
-  }, firstLabel?.id);
-
-  let overview;
-  const syncDots = () => {
-    const nextOverview = map.getZoom() < 13;
-    if (nextOverview === overview) return;
-    overview = nextOverview;
-    map.setFilter(DOT_LAYER, overview ? null : ['<', ['get', 'books'], 7500]);
-  };
-  map.on('zoom', syncDots);
-  syncDots();
-}
-
-function activateCameraControls(map) {
-  const pitch = document.getElementById('map-pitch');
-  const syncPitch = () => pitch.setAttribute('aria-pressed', String(map.getPitch() > 1));
-  pitch.addEventListener('click', () => {
-    map.easeTo({ pitch: map.getPitch() > 1 ? 0 : INITIAL_VIEW.pitch, duration: 450 });
-  });
-  const turn = (degrees) => map.easeTo({ bearing: map.getBearing() + degrees, duration: 450 });
-  document.getElementById('map-turn-left').addEventListener('click', () => turn(-30));
-  document.getElementById('map-turn-right').addEventListener('click', () => turn(30));
-  map.on('pitch', syncPitch);
-  syncPitch();
-}
-
-export async function createLibraryMap(container, popupContent) {
-  const [maplibre, response] = await Promise.all([
-    import(MAPLIBRE_URL),
-    fetch(STYLE_URL)
-  ]);
-  if (!response.ok) throw new Error('OpenFreeMap HTTP ' + response.status);
-  const style = await response.json();
-  style.layers = style.layers.filter((layer) =>
-    layer['source-layer'] !== 'poi' || layer.id === 'poi_transit');
-  const map = new maplibre.Map({
-    container,
-    style,
-    ...INITIAL_VIEW,
-    maxPitch: 75,
-    maxZoom: 19,
-    scrollZoom: false,
-    attributionControl: { compact: false }
-  });
-  map.addControl(new maplibre.NavigationControl({ visualizePitch: true }), 'top-right');
-  await map.once('style.load');
-  styleLibraryLayers(map);
-  activateCameraControls(map);
-
-  const popup = new maplibre.Popup({ maxWidth: '232px', offset: 9, closeButton: true, focusAfterOpen: false });
-  let visibleLibraries = new Map();
-  const clickableLayers = [PILLAR_LAYER, DOT_LAYER];
-
-  function showPopup(library) {
-    popup.setLngLat(lngLat(library)).setDOMContent(popupContent(library)).addTo(map);
-  }
-
-  map.on('mousemove', (event) => {
-    const features = map.queryRenderedFeatures(event.point, { layers: clickableLayers });
-    map.getCanvas().style.cursor = features.length ? 'pointer' : '';
-  });
-  map.on('click', (event) => {
-    const features = map.queryRenderedFeatures(event.point, { layers: clickableLayers });
-    const library = features.map((hit) => visibleLibraries.get(hit.properties.id)).find(Boolean);
-    if (library) showPopup(library);
-  });
-
+function mapStyle(boundary, libraryData) {
   return {
-    setLibraries(libraries) {
-      popup.remove();
-      visibleLibraries = new Map(libraries.map((library) => [library.id, library]));
-      const dots = [];
-      const pillars = [];
-      for (const library of libraries) {
-        const coordinates = lngLat(library);
-        const properties = { id: library.id, books: library.bookCount ?? 0 };
-        dots.push(feature({ type: 'Point', coordinates }, properties));
-        if (properties.books > 0) {
-          pillars.push(feature(pillarFootprint(coordinates), {
-            ...properties, height: properties.books / BOOKS_PER_METER
-          }));
-        }
-      }
-      map.getSource(DOT_LAYER).setData(collection(dots));
-      map.getSource(PILLAR_LAYER).setData(collection(pillars));
+    version: 8,
+    light: {anchor: 'viewport', color: '#fff8e6', intensity: 0.48, position: [1.1, 220, 38]},
+    sources: {
+      land: {
+        type: 'geojson',
+        data: boundary,
+        attribution: '<a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>',
+      },
+      [sourceId]: {type: 'geojson', data: libraryData},
     },
-
-    flyToLibraries(libraries, nationwide = false) {
-      if (!libraries.length && !nationwide) return;
-      const bearing = map.getBearing();
-      let view = NATIONAL_VIEW;
-      if (libraries.length === 1) {
-        view = { center: lngLat(libraries[0]), zoom: 15.4 };
-      } else if (libraries.length) {
-        const bounds = new maplibre.LngLatBounds();
-        for (const library of libraries) bounds.extend(lngLat(library));
-        view = map.cameraForBounds(bounds, { padding: 34, maxZoom: 15, bearing }) ?? NATIONAL_VIEW;
-      }
-      map.flyTo({ ...view, bearing, pitch: map.getPitch(), duration: 1250 });
-    },
-
-    focusLibrary(library) {
-      map.flyTo({ center: lngLat(library), zoom: Math.max(map.getZoom(), 15.75), duration: 950 });
-      showPopup(library);
-    }
+    layers: [
+      {id: 'water', type: 'background', paint: {'background-color': '#eaf2ef'}},
+      {id: 'land', type: 'fill', source: 'land', paint: {'fill-color': '#dce9da', 'fill-opacity': 0.95}},
+      {id: 'borders', type: 'line', source: 'land', paint: {'line-color': '#92ad99', 'line-width': 1}},
+      {
+        id: pointLayer, type: 'circle', source: sourceId,
+        filter: ['==', ['geometry-type'], 'Point'],
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 1.35, 8, 1.7, 13, 3],
+          'circle-color': '#317658', 'circle-opacity': 0.7,
+          'circle-pitch-alignment': 'map',
+        },
+      },
+      {
+        id: columnLayer, type: 'fill-extrusion', source: sourceId,
+        filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['>', ['get', 'height'], 0]],
+        paint: {
+          'fill-extrusion-base': 0,
+          'fill-extrusion-height': ['get', 'height'],
+          'fill-extrusion-color': ['interpolate', ['linear'], ['get', 'height'],
+            0, '#2b8c62', 4_000, '#1e734f', 17_000, '#145341', 32_000, '#b27b30'],
+        },
+      },
+    ],
   };
+}
+
+export function makeMap(boundary, libraries, popupContent) {
+  const gl = window.maplibregl;
+  const featuresById = new Map(libraries.map((row) => [row.id, libraryFeatures(row)]));
+  const byId = new Map(libraries.map((row) => [row.id, row]));
+  const dataFor = (rows) => featureCollection(rows.flatMap((row) => featuresById.get(row.id)));
+  let visibleData = dataFor(libraries);
+  const map = new gl.Map({
+    container: 'map',
+    style: mapStyle(boundary, visibleData),
+    center: [127.7, 36.1],
+    zoom: 5.7,
+    pitch: cameraPitch,
+    bearing: cameraBearing,
+    minZoom: 4.25,
+    maxZoom: 15,
+    scrollZoom: false,
+    renderWorldCopies: false,
+    attributionControl: {compact: true},
+    locale: {
+      'Map.Title': '3D 도서관 위치 지도',
+      'NavigationControl.ZoomIn': '지도 확대',
+      'NavigationControl.ZoomOut': '지도 축소',
+      'NavigationControl.ResetBearing': '지도 방향 초기화',
+      'Popup.Close': '팝업 닫기',
+    },
+  });
+  const popup = new gl.Popup({offset: 10, maxWidth: '285px'});
+  let pendingPopup;
+  map.addControl(new gl.NavigationControl({visualizePitch: true}), 'bottom-right');
+
+  const labelMarkers = mapLabels.map(([name, lat, lng]) => {
+    const label = document.createElement('span');
+    label.textContent = name;
+    label.className = 'map-label';
+    label.setAttribute('aria-hidden', 'true');
+    return new gl.Marker({element: label}).setLngLat([lng, lat]).addTo(map);
+  });
+  map.on('zoom', () => {
+    const hidden = map.getZoom() > 10;
+    for (const marker of labelMarkers) marker.getElement().hidden = hidden;
+  });
+
+  map.once('load', () => {
+    map.getSource(sourceId).setData(visibleData);
+    const layers = [columnLayer, pointLayer];
+    map.on('click', ({point}) => {
+      const direct = map.queryRenderedFeatures(point, {layers});
+      const nearby = direct.length ? direct : map.queryRenderedFeatures(
+        [[point.x - 5, point.y - 5], [point.x + 5, point.y + 5]], {layers},
+      );
+      const feature = nearby.find(({properties}) => byId.has(properties.id));
+      if (feature) openPopup(byId.get(feature.properties.id));
+    });
+    map.on('mouseenter', [columnLayer, pointLayer], () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', [columnLayer, pointLayer], () => { map.getCanvas().style.cursor = ''; });
+  });
+
+  function openPopup(row) {
+    const [lat, lng] = row.location;
+    popup.setLngLat([lng, lat]).setDOMContent(popupContent(row)).addTo(map);
+  }
+
+  const nationalBounds = new gl.LngLatBounds();
+  for (const {geometry} of boundary.features) {
+    const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
+    for (const rings of polygons) {
+      for (const coordinate of rings[0]) nationalBounds.extend(coordinate);
+    }
+  }
+  for (const {location} of libraries) {
+    if (location) nationalBounds.extend([location[1], location[0]]);
+  }
+
+  function show(rows) {
+    clearPendingPopup();
+    popup.remove();
+    visibleData = dataFor(rows);
+    map.getSource(sourceId)?.setData(visibleData);
+  }
+
+  function clearPendingPopup() {
+    if (!pendingPopup) return;
+    map.off('moveend', pendingPopup);
+    pendingPopup = undefined;
+  }
+
+  function fit(rows, nationwide = false, animate = true, selected) {
+    const bounds = new gl.LngLatBounds();
+    let tallest = 0;
+    for (const {location, bookCount} of rows) {
+      if (!location) continue;
+      bounds.extend([location[1], location[0]]);
+      tallest = Math.max(tallest, bookCount ?? 0);
+    }
+    const useNational = nationwide || bounds.isEmpty();
+    const height = map.getContainer().clientHeight;
+    // Reserve room above the point for the tallest column. Mercator pixels double per zoom level.
+    const centerLat = (useNational ? nationalBounds : bounds).getCenter().lat;
+    const metersPerTile = 40_075_017 * Math.cos(centerLat * Math.PI / 180) / 512;
+    const heightZoom = Math.log2(height * 0.38 * metersPerTile / (Math.max(tallest, 1) * metersPerBook));
+    const target = map.cameraForBounds(useNational ? nationalBounds : bounds, {
+      bearing: cameraBearing,
+      padding: useNational ? 25 : {top: 64, bottom: 26, left: 30, right: 46},
+      maxZoom: useNational ? 7 : Math.max(6, Math.min(rows.length === 1 ? 11 : 9.6, heightZoom)),
+    });
+    if (!target) return;
+    const view = {...target, pitch: cameraPitch};
+    if (useNational) {
+      // A tilted view compresses north–south distances and leaves room to bring the mainland closer.
+      const width = map.getContainer().clientWidth;
+      view.zoom = Math.min(7.1, view.zoom + Math.min(1, width / 650));
+    }
+    clearPendingPopup();
+    map.stop();
+    if (selected) {
+      pendingPopup = () => {
+        pendingPopup = undefined;
+        openPopup(selected);
+      };
+      map.once('moveend', pendingPopup);
+    }
+    if (animate) map.flyTo({...view, duration: useNational ? 1100 : 1250});
+    else map.jumpTo(view);
+  }
+
+  function locate(row) {
+    fit([row], false, true, row);
+  }
+
+  fit(libraries, true, false);
+  return {show, fit, locate};
 }

@@ -1,199 +1,174 @@
-#!/usr/bin/env python3
-"""Refresh the local Seoul EV charger caches."""
+"""Save the Seoul EV charger inventory and its reported status as JSON."""
 
-import fcntl
+import argparse
+from contextlib import closing
+from datetime import datetime, timezone
+import http.client
 import json
-import os
 from pathlib import Path
 import re
-import sys
 import tempfile
 import time
-from urllib.error import HTTPError
 from urllib.parse import unquote, urlencode
-from urllib.request import HTTPRedirectHandler, build_opener
-from xml.etree import ElementTree
 
 
 ROOT = Path(__file__).resolve().parent
-DATA_DIR = ROOT / "data"
-API_ROOT = "https://apis.data.go.kr/B552584/EvCharger"
-ZCODE = "11"
+DATA = ROOT / "data"
+STATIONS = DATA / "stations.json"
+STATUS = DATA / "status.json"
+REGION = "11"
 PAGE_SIZE = 9999
-STATIONS_TTL = 24 * 60 * 60
-STATUS_PERIOD_MINUTES = 10
-STATUS_TTL = STATUS_PERIOD_MINUTES * 60
+STATUS_PERIOD = 10
+STATUS_FIELDS = ("busiId", "statId", "chgerId", "stat", "statUpdDt",
+                 "lastTsdt", "lastTedt", "nowTsdt")
 
 
-class FetchError(Exception):
-    pass
+def charger_id(row):
+    return row["statId"], row["chgerId"]
 
 
-class NoRedirects(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
-def read_service_key():
-    pattern = re.compile(r"\s*(?:export\s+)?DATA_GO_KR_KEY\s*=\s*(.*)")
-    for line in (ROOT / ".env").read_text(encoding="utf-8-sig").splitlines():
-        match = pattern.fullmatch(line)
-        if not match:
-            continue
-        value = match[1].strip()
-        if value.startswith(('"', "'")):
-            quoted = value.split(value[0], 2)
-            if len(quoted) != 3:
-                raise FetchError(".env의 API 키 따옴표가 닫히지 않았습니다.")
-            value = quoted[1]
-        else:
-            value = value.split(" #", 1)[0].strip()
-        if value:
-            return unquote(value)
-    raise FetchError(".env에 DATA_GO_KR_KEY 값이 없습니다.")
-
-
-def api_error_code(body):
-    try:
-        root = ElementTree.fromstring(body)
-    except ElementTree.ParseError:
-        return "확인 불가"
-    code = root.findtext(".//returnReasonCode") or root.findtext(".//resultCode")
-    return code if code and re.fullmatch(r"[0-9]{1,3}", code) else "확인 불가"
+def read_key():
+    match = re.search(
+        r"^\s*(?:export\s+)?DATA_GO_KR_KEY\s*=\s*([^\r\n]+)",
+        (ROOT / ".env").read_text(encoding="utf-8-sig"),
+        re.MULTILINE,
+    )
+    key = unquote(match[1].strip().strip("\"'")) if match else ""
+    if not key:
+        raise RuntimeError(".env에 DATA_GO_KR_KEY가 없습니다.")
+    return key
 
 
 class ChargerAPI:
-    def __init__(self):
+    def __init__(self, key):
+        self.key = key
         self.calls = 0
-        self.key = None
-        self.last_request_started = None
-        self.opener = build_opener(NoRedirects)
+        self.last_request = 0
 
-    def fetch_page(self, endpoint, page, params):
-        if self.key is None:
-            self.key = read_service_key()
-        query = urlencode({
-            "serviceKey": self.key, "zcode": ZCODE, "pageNo": page,
-            "numOfRows": PAGE_SIZE, "dataType": "JSON", **params,
-        })
-        label = f"{endpoint} {page}페이지"
-        if self.last_request_started is not None:
-            delay = self.last_request_started + 1 - time.monotonic()
-            if delay > 0:
-                time.sleep(delay)
-        self.calls += 1
-        self.last_request_started = time.monotonic()
-        try:
-            with self.opener.open(f"{API_ROOT}/{endpoint}?{query}", timeout=40) as response:
-                body = response.read()
-        except HTTPError as error:
-            with error:
-                code = api_error_code(error.read())
-            raise FetchError(f"{label}: HTTP {error.code}, API 코드 {code}") from None
-        except OSError as error:
-            raise FetchError(f"{label}: API 연결 실패 ({type(error).__name__})") from None
-
-        try:
-            payload = json.loads(body)
-        except ValueError:
-            raise FetchError(f"{label}: JSON 응답 없음, API 코드 {api_error_code(body)}") from None
-        if not isinstance(payload, dict):
-            raise FetchError(f"{label}: 예상하지 못한 응답 형식입니다.")
-        code = str(payload.get("resultCode", ""))
-        if code != "00":
-            safe_code = code if re.fullmatch(r"[0-9]{1,3}", code) else "확인 불가"
-            raise FetchError(f"{label}: API 코드 {safe_code}")
-        try:
-            total = int(payload["totalCount"])
-        except (KeyError, TypeError, ValueError):
-            raise FetchError(f"{label}: 전체 건수가 올바르지 않습니다.") from None
-        items = payload.get("items")
-        if isinstance(items, dict):
-            items = items.get("item")
-        if total == 0 and items in (None, ""):
-            items = []
-        if total < 0 or not isinstance(items, list):
-            raise FetchError(f"{label}: 충전기 목록 형식이 올바르지 않습니다.")
-        return total, items
-
-    def fetch_all(self, endpoint, params):
+    def fetch(self, endpoint, **filters):
         rows = []
         page = 1
         while True:
-            total, items = self.fetch_page(endpoint, page, params)
-            expected = min(PAGE_SIZE, max(0, total - (page - 1) * PAGE_SIZE))
-            if len(items) != expected:
-                raise FetchError(f"{endpoint} {page}페이지: 예상 {expected:,}건, 응답 {len(items):,}건")
-            rows.extend(items)
+            query = urlencode({
+                "serviceKey": self.key, "zcode": REGION, "dataType": "JSON",
+                "numOfRows": PAGE_SIZE, "pageNo": page, **filters,
+            })
+            path = f"/B552584/EvCharger/{endpoint}?{query}"
+            time.sleep(max(0, 1 - (time.monotonic() - self.last_request)))
+            self.last_request = time.monotonic()
+            self.calls += 1
+            print(f"API 호출 {self.calls}회 | {endpoint} {page}페이지", flush=True)
+            with closing(http.client.HTTPSConnection("apis.data.go.kr", timeout=45)) as conn:
+                conn.request("GET", path)
+                with conn.getresponse() as response:
+                    if response.status != 200:
+                        raise RuntimeError(f"{endpoint} HTTP {response.status}")
+                    payload = json.load(response)
+
+            if not (str(payload.get("resultCode")) == "00" or (
+                "resultCode" not in payload and payload.get("resultMsg") == "NORMAL SERVICE."
+            )):
+                raise RuntimeError(f"{endpoint}에서 성공 응답을 받지 못했습니다.")
+            total = int(payload["totalCount"])
+            page_rows = (payload.get("items") or {}).get("item") or []
+            if (not isinstance(page_rows, list)
+                    or int(payload["pageNo"]) != page
+                    or len(page_rows) != min(PAGE_SIZE, max(0, total - (page - 1) * PAGE_SIZE))):
+                raise RuntimeError(f"{endpoint} {page}페이지의 응답 건수가 일치하지 않습니다.")
+            rows.extend(page_rows)
             if page * PAGE_SIZE >= total:
+                if len(rows) != total or len({charger_id(row) for row in rows}) != total:
+                    raise RuntimeError(f"{endpoint} 전체 건수 또는 충전기 ID가 일치하지 않습니다.")
                 return rows
             page += 1
 
 
-def cached_count(path, ttl):
+def save_json(path, document):
+    with tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=path.parent, delete=False
+    ) as output:
+        temporary = Path(output.name)
+        try:
+            json.dump(document, output, ensure_ascii=False, separators=(",", ":"))
+            output.write("\n")
+            output.close()
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def load_snapshot():
     try:
-        with path.open(encoding="utf-8") as file:
-            cache = json.load(file)
-    except (FileNotFoundError, ValueError):
-        return None
-    if not isinstance(cache, dict) or cache.get("zcode") != ZCODE:
-        return None
-    fetched_at = cache.get("fetchedAt")
-    items = cache.get("items")
-    if isinstance(fetched_at, (float, int)) and isinstance(items, list):
-        if 0 <= time.time() - fetched_at < ttl and cache.get("totalCount") == len(items):
-            return len(items)
+        stations = json.loads(STATIONS.read_text(encoding="utf-8"))
+        status = json.loads(STATUS.read_text(encoding="utf-8"))
+        station_ids = {charger_id(row) for row in stations["items"]}
+        status_ids = {charger_id(row) for row in status["items"]}
+        if (
+            stations["regionCode"] == status["regionCode"] == REGION
+            and stations["fetchedAt"] == status["fetchedAt"]
+            and len(stations["items"]) == stations["totalCount"] == len(station_ids) > 0
+            and len(status["items"]) == status["totalCount"] == len(status_ids)
+            and station_ids == status_ids
+        ):
+            return stations, status
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
     return None
 
 
-def write_cache(path, rows):
-    cache = {"zcode": ZCODE, "fetchedAt": time.time(), "totalCount": len(rows), "items": rows}
-    with tempfile.NamedTemporaryFile(
-        mode="w", encoding="utf-8", dir=path.parent, prefix=f".{path.name}.",
-        delete=False,
-    ) as file:
-        temp_path = Path(file.name)
-        try:
-            json.dump(cache, file, ensure_ascii=False, separators=(",", ":"))
-            file.write("\n")
-            file.close()
-            temp_path.replace(path)
-        finally:
-            temp_path.unlink(missing_ok=True)
+def fetch_snapshot(api):
+    stations = api.fetch("getChargerInfo")
+    if not stations or any(str(row["zcode"]) != REGION for row in stations):
+        raise RuntimeError("서울 충전기 목록을 확인할 수 없습니다.")
+    recent = api.fetch("getChargerStatus", period=STATUS_PERIOD)
+    updates = {charger_id(row): row for row in recent}
+    statuses = []
+    for station in stations:
+        status = {field: station[field] for field in STATUS_FIELDS if field in station}
+        status["source"] = "getChargerInfo"
+        update = updates.get(charger_id(station))
+        if update and (update.get("statUpdDt") or "") >= (station.get("statUpdDt") or ""):
+            status.update(update)
+            status["source"] = "getChargerStatus"
+        statuses.append(status)
 
-
-def refresh(api, filename, ttl, endpoint, **params):
-    path = DATA_DIR / filename
-    count = cached_count(path, ttl)
-    if count is not None:
-        print(f"data/{filename}: 캐시 사용 ({count:,}건)")
-        return
-    rows = api.fetch_all(endpoint, params)
-    write_cache(path, rows)
-    print(f"data/{filename}: 저장 완료 ({len(rows):,}건)")
+    metadata = {"regionCode": REGION, "fetchedAt": datetime.now(timezone.utc).isoformat()}
+    station_data = {**metadata, "totalCount": len(stations), "items": stations}
+    status_data = {
+        **metadata, "totalCount": len(statuses), "items": statuses,
+        "recentUpdatePeriodMinutes": STATUS_PERIOD, "recentUpdates": recent,
+    }
+    DATA.mkdir(exist_ok=True)
+    save_json(STATIONS, station_data)
+    save_json(STATUS, status_data)
+    return station_data, status_data
 
 
 def main():
-    api = ChargerAPI()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--refresh", action="store_true", help="replace the saved snapshot")
+    args = parser.parse_args()
+    snapshot = None if args.refresh else load_snapshot()
+    api = None
     try:
-        DATA_DIR.mkdir(exist_ok=True)
-        directory_fd = os.open(DATA_DIR, os.O_RDONLY)
-        try:
-            fcntl.flock(directory_fd, fcntl.LOCK_EX)
-            refresh(api, "stations.json", STATIONS_TTL, "getChargerInfo")
-            refresh(api, "status.json", STATUS_TTL, "getChargerStatus", period=STATUS_PERIOD_MINUTES)
-        finally:
-            os.close(directory_fd)
-    except FetchError as error:
-        print(f"오류: {error}", file=sys.stderr)
-        return 1
-    except (OSError, ValueError) as error:
-        print(f"오류: 파일 또는 연결 처리 실패 ({type(error).__name__})", file=sys.stderr)
+        if snapshot is None:
+            api = ChargerAPI(read_key())
+            snapshot = fetch_snapshot(api)
+        stations, status = snapshot
+        source = "API에서 저장" if api else "저장 파일 사용"
+        print(f"{source} | 충전소 {len({row['statId'] for row in stations['items']}):,}곳"
+              f" | 충전기 정보 {stations['totalCount']:,}건"
+              f" | 충전기 상태 {status['totalCount']:,}건"
+              f" | 최근 상태 응답 {len(status['recentUpdates']):,}건")
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, RuntimeError) as error:
+        # Network and parser exceptions may include the request URL or raw response.
+        reason = str(error) if type(error) is RuntimeError else type(error).__name__
+        print(f"조회 실패 | {reason}")
         return 1
     finally:
-        print(f"API 호출 횟수: {api.calls}")
+        print(f"API 호출 합계: {api.calls if api else 0}회")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

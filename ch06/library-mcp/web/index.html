@@ -3,75 +3,93 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>전국 도서관 지도</title>
+  <meta name="theme-color" content="#f6f5ee">
+  <title>전국 도서관 지도 | 도서관 아틀라스</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.css"
-    integrity="sha256-qQeYoZUwF3kOWQ9+G9Nf8QOopCY5cstHKQt4rfhvjCA=" crossorigin="anonymous">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
   <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/maplibre-gl.js"></script>
   <script type="module" src="app.js"></script>
 </head>
-<body>
-  <main class="dashboard">
-    <header class="masthead">
-      <div class="brand">
-        <span class="book-icon" aria-hidden="true"></span>
-        <h1>전국 도서관 지도</h1>
+<body id="top">
+  <header class="site-header shell">
+    <a class="brand" href="#top">
+      <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6C10.6 3.8 6.3 3.7 2.5 5v17c4-1.3 7.9-1 11.5 1.3 3.6-2.3 7.5-2.6 11.5-1.3V5C21.7 3.7 17.4 3.8 14 6Zm0 0v17.3"/></svg>
+      도서관 아틀라스
+    </a>
+    <nav aria-label="페이지 메뉴"><a href="#regions">지역 통계</a><a href="#directory">도서관 찾기</a></nav>
+  </header>
+  <main class="shell">
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <h1 id="title">전국 도서관 지도</h1>
+        <p>도서관 위치와 장서 규모를 살펴보고 시도별로 비교하세요.</p>
       </div>
-      <p>시도별 도서관과 장서를 비교하고, 이름으로 도서관을 찾아보세요.</p>
-    </header>
+      <dl class="totals" aria-label="전국 집계">
+        <div><dt>전국 도서관 수</dt><dd id="total-libraries">—</dd></div>
+        <div><dt>전국 장서 수</dt><dd id="total-books">—</dd></div>
+      </dl>
+    </section>
 
-    <dl class="totals" aria-label="전국 집계">
-      <div><dt>도서관</dt><dd id="total-libraries">—</dd></div>
-      <div><dt>장서(권)</dt><dd id="total-books">—</dd></div>
-      <div><dt>시도 표기</dt><dd id="total-regions">—</dd></div>
-    </dl>
-
-    <p id="load-status" class="notice" role="status">도서관 데이터를 불러오는 중입니다.</p>
-
-    <div id="panels" class="panels" hidden>
-      <section class="panel" aria-labelledby="stats-title">
-        <h2 id="stats-title">시도별 도서관 통계</h2>
-        <div class="chart-body">
-          <table class="chart">
-            <colgroup><col class="region-col"><col class="count-col"><col></colgroup>
-            <thead><tr><th scope="col">시도</th><th scope="col">도서관(개)</th><th scope="col">장서(권)</th></tr></thead>
-            <tbody id="chart-rows"></tbody>
-          </table>
-          <p class="chart-note">막대 길이는 각 지표의 최댓값을 기준으로 표시합니다.</p>
+    <p id="load-error" role="alert" hidden>데이터를 불러오지 못했습니다. 페이지를 새로고침해 주세요.</p>
+    <div class="overview" id="regions">
+      <section class="panel chart-panel" aria-labelledby="chart-title">
+        <h2 id="chart-title">시도별 도서관</h2>
+        <div class="segment" role="group" aria-label="차트 지표">
+          <button type="button" data-metric="libraryCount" aria-pressed="true">도서관 수</button>
+          <button type="button" data-metric="bookCount" aria-pressed="false">장서 수</button>
         </div>
+        <ol class="chart" id="chart"></ol>
+        <div class="axis" id="chart-axis" aria-hidden="true"></div>
       </section>
 
-      <section class="panel" aria-labelledby="finder-title">
-        <h2 id="finder-title">도서관 찾기</h2>
-        <div class="finder-body">
-          <div class="filters">
-            <label>지역 선택
-              <select id="region"><option value="">전국</option></select>
-            </label>
-            <label>도서관 이름 검색
-              <span class="search-field">
-                <input type="search" id="search" placeholder="예: 가양도서관" autocomplete="off">
-              </span>
-            </label>
-          </div>
-          <div class="map-frame">
-            <div id="map" role="region" aria-label="3D 도서관 위치 지도"></div>
-            <div id="map-controls" class="map-controls" role="group" aria-label="지도 시점 조작" hidden>
-              <button id="map-pitch" type="button" aria-pressed="true">기울기</button>
-              <button id="map-turn-left" type="button" aria-label="왼쪽으로 회전" title="왼쪽으로 회전">↶</button>
-              <button id="map-turn-right" type="button" aria-label="오른쪽으로 회전" title="오른쪽으로 회전">↷</button>
-            </div>
-            <p id="map-status" class="map-notice" role="status">3D 지도를 불러오는 중입니다.</p>
-          </div>
-          <p id="map-legend" class="map-legend" hidden><span aria-hidden="true"></span>기둥 1m = 장서 2,500권 · 축소하면 점으로 표시</p>
-          <p id="results-status" class="results-status" role="status"></p>
-          <div class="results-header" aria-hidden="true"><span>도서관명</span><span>주소</span></div>
-          <ul id="results" class="results" aria-label="도서관 목록"></ul>
-          <p id="empty" class="empty" hidden>조건에 맞는 도서관이 없습니다.</p>
+      <section class="panel map-panel" id="map-section" aria-labelledby="map-title">
+        <div class="map-header">
+          <h2 id="map-title">도서관 분포 <span class="map-dimension">3D</span></h2>
+          <select id="region" aria-label="시도 선택"><option value="">전국</option></select>
+        </div>
+        <div class="map-wrap">
+          <div id="map" aria-label="전국 3D 도서관 위치 지도" role="region"></div>
+          <p class="map-error" id="map-error" role="alert" hidden>이 브라우저에서 3D 지도를 표시할 수 없습니다.</p>
+          <button class="map-reset" type="button" id="fit-map" aria-label="검색 결과 범위에 맞추기" title="결과 범위에 맞추기">⌖</button>
+        </div>
+        <div class="map-caption">
+          <span id="map-status" role="status"></span>
+          <span class="map-legend">장서가 많을수록 기둥이 높습니다</span>
         </div>
       </section>
     </div>
-    <footer id="source" hidden>자료 · library-mcp 전국도서관표준데이터</footer>
+
+    <section class="panel directory" id="directory" aria-labelledby="directory-title">
+      <h2 id="directory-title">도서관 찾기</h2>
+      <form id="search-form" role="search">
+        <label class="search-field">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 4.1 4.1"/></svg>
+          <input id="search" type="search" placeholder="도서관 이름을 입력하세요" aria-label="도서관 이름 검색" autocomplete="off">
+        </label>
+        <button class="primary" type="submit">검색</button>
+      </form>
+      <p class="result-status" id="result-status" role="status"></p>
+      <table aria-label="도서관 검색 결과">
+        <thead><tr><th scope="col">이름</th><th scope="col" class="region-col">지역</th><th scope="col" class="type-col">유형</th><th scope="col" class="numeric">장서 수</th></tr></thead>
+        <tbody id="results"></tbody>
+      </table>
+      <div class="pagination" id="pagination" aria-label="검색 결과 페이지" hidden>
+        <button id="previous" type="button">이전</button>
+        <span id="pages"></span>
+        <button id="next" type="button">다음</button>
+      </div>
+    </section>
   </main>
+  <footer class="shell site-footer">
+    <span>도서관 데이터 · library-mcp 전국도서관표준데이터</span>
+    <span>장서 기준 · 자료수(도서)</span>
+  </footer>
+  <dialog id="detail" aria-labelledby="detail-title">
+    <form method="dialog" class="detail-close"><button aria-label="상세 닫기">×</button></form>
+    <h2 id="detail-title"></h2>
+    <div id="detail-body"></div>
+    <button class="primary" type="button" id="show-location">지도에서 보기</button>
+  </dialog>
 </body>
 </html>
