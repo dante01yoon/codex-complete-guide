@@ -1,87 +1,100 @@
-"""Collect book listings from pages 1–3 into books.csv (standard library only)."""
-
 import csv
-import time
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.request import Request, urlopen
+from tempfile import TemporaryDirectory
+from time import sleep
+from urllib.request import urlopen
 
 
+BASE_URL = "https://books.toscrape.com/"
+PAGE_PATHS = ("", "catalogue/page-2.html", "catalogue/page-3.html")
+FIELDS = ("title", "price", "availability", "rating")
 RATINGS = {"One": 1, "Two": 2, "Three": 3, "Four": 4, "Five": 5}
-OUTPUT = Path(__file__).resolve().with_name("books.csv")
 
 
-class BookParser(HTMLParser):
+class BookListParser(HTMLParser):
     def __init__(self):
         super().__init__()
         self.books = []
         self.book = None
         self.in_heading = False
-        self.field = None
-        self.parts = []
+        self.text_field = None
+        self.text_parts = []
 
     def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        classes = attrs.get("class", "").split()
+        attributes = dict(attrs)
+        classes = (attributes.get("class") or "").split()
         if tag == "article" and "product_pod" in classes:
             self.book = {}
         if self.book is None:
             return
+
         if tag == "h3":
             self.in_heading = True
         elif tag == "a" and self.in_heading:
-            self.book["title"] = attrs.get("title", "").strip()
+            self.book["title"] = (attributes.get("title") or "").strip()
         elif tag == "p":
             if "star-rating" in classes:
-                self.book["rating"] = next(
-                    (RATINGS[name] for name in classes if name in RATINGS), None
-                )
+                rating = next((RATINGS[name] for name in classes if name in RATINGS), None)
+                self.book["rating"] = rating
             elif "price_color" in classes:
-                self.field, self.parts = "price", []
-            elif "availability" in classes:
-                self.field, self.parts = "stock", []
+                self.text_field = "price"
+            elif "instock" in classes and "availability" in classes:
+                self.text_field = "availability"
 
     def handle_data(self, data):
-        if self.field is not None:
-            self.parts.append(data)
+        if self.text_field:
+            self.text_parts.append(data)
 
     def handle_endtag(self, tag):
         if self.book is None:
             return
         if tag == "h3":
             self.in_heading = False
-        elif tag == "p" and self.field is not None:
-            self.book[self.field] = " ".join("".join(self.parts).split())
-            self.field, self.parts = None, []
+        elif tag == "p" and self.text_field:
+            self.book[self.text_field] = " ".join("".join(self.text_parts).split())
+            self.text_field = None
+            self.text_parts.clear()
         elif tag == "article":
-            if not all(self.book.get(key) for key in ("title", "price", "stock", "rating")):
-                raise ValueError(f"Missing book data: {self.book!r}")
+            missing = [field for field in FIELDS if not self.book.get(field)]
+            if missing:
+                raise ValueError(f"Missing book fields: {', '.join(missing)}")
             self.books.append(self.book)
             self.book = None
 
 
 def main():
     books = []
-    for page in range(1, 4):
+    for page, path in enumerate(PAGE_PATHS, start=1):
         if page > 1:
-            time.sleep(1)
-        url = f"https://books.toscrape.com/catalogue/page-{page}.html"
-        request = Request(url, headers={"User-Agent": "BooksLearningScraper/1.0"})
-        with urlopen(request, timeout=30) as response:
+            sleep(1)
+
+        url = BASE_URL + path
+        with urlopen(url, timeout=20) as response:
             html = response.read().decode("utf-8")
-        parser = BookParser()
-        parser.feed(html)
-        parser.close()
-        if len(parser.books) != 20:
-            raise ValueError(f"Page {page}: expected 20 books, got {len(parser.books)}")
+
+        parser = BookListParser()
+        try:
+            parser.feed(html)
+            parser.close()
+            if len(parser.books) != 20:
+                raise ValueError(f"Expected 20 books, found {len(parser.books)}")
+        except ValueError as error:
+            raise ValueError(f"{url}: {error}") from error
+
         books.extend(parser.books)
         print(f"Page {page}: {len(parser.books)} books")
 
-    with OUTPUT.open("w", encoding="utf-8-sig", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=["title", "price", "stock", "rating"])
-        writer.writeheader()
-        writer.writerows(books)
-    print(f"Saved {len(books)} books to {OUTPUT}")
+    output = Path(__file__).resolve().with_name("books.csv")
+    with TemporaryDirectory(dir=output.parent) as directory:
+        temporary_csv = Path(directory) / output.name
+        with temporary_csv.open("w", encoding="utf-8", newline="") as file:
+            writer = csv.DictWriter(file, fieldnames=FIELDS)
+            writer.writeheader()
+            writer.writerows(books)
+        temporary_csv.replace(output)
+
+    print(f"Saved {len(books)} books to {output}")
 
 
 if __name__ == "__main__":
