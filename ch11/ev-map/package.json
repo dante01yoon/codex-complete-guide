@@ -1,0 +1,19 @@
+{
+  "name": "seoul-ev-map",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare:data": "python3 prepare_dashboard.py",
+    "predev": "npm run prepare:data",
+    "dev": "vite --host 127.0.0.1",
+    "prebuild": "npm run prepare:data",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "maplibre-gl": "^6.21.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.2"
+  }
+}
