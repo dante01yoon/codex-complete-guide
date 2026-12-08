@@ -1,0 +1,83 @@
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  color: #172720;
+  background: #f8f8f3;
+  font-synthesis: none;
+  --paper: #f8f8f3;
+  --green: #073d2a;
+  --muted: #5c6861;
+  --line: #dce1d9;
+  font-variant-numeric: tabular-nums;
+}
+
+* { box-sizing: border-box; }
+body, h1, h2, p, dl, dd, ul { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 2px solid #007648; outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+.dashboard { display: grid; grid-template-columns: minmax(300px, 340px) minmax(0, 1fr); min-height: 100dvh; }
+.sidebar { display: flex; flex-direction: column; min-height: 100dvh; padding: 28px 24px 20px; border-right: 1px solid var(--line); }
+.masthead { display: flex; align-items: center; gap: 13px; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+.brand-mark { display: grid; align-items: center; justify-items: center; width: 44px; height: 44px; flex: 0 0 44px; border-radius: 10px; background: var(--green); color: #fff; font: 700 38px/1 system-ui; }
+.masthead h1 { color: var(--green); font-size: 28px; letter-spacing: -.055em; line-height: 1.12; }
+.masthead p { margin-top: 6px; color: var(--muted); font-size: 11px; letter-spacing: .17em; font-weight: 650; }
+.overview { padding: 24px 0 22px; border-bottom: 1px solid var(--line); }
+.overview h2 { color: var(--green); font-size: 21px; letter-spacing: -.035em; }
+.hero-total { display: flex; align-items: baseline; gap: 8px; margin: 8px 0 17px; }
+.hero-total strong { font-size: clamp(48px, 5vw, 60px); color: var(--green); letter-spacing: -.058em; line-height: 1.1; }
+.hero-total span { color: var(--muted); font-size: 19px; font-weight: 650; }
+.metrics { display: grid; grid-template-columns: 1fr 1fr; }
+.metrics div + div { border-left: 1px solid var(--line); padding-left: 15px; }
+.metrics dt { margin-bottom: 3px; color: var(--muted); font-size: 12px; }
+.metrics dd { font-size: 12px; }
+.metrics strong { font-size: 22px; color: var(--green); letter-spacing: -.035em; }
+.legend { padding: 21px 0 18px; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 26px; }
+.section-heading h2 { font-size: 15px; }
+#clear-filter { border: 0; background: transparent; color: #126346; font-size: 12px; padding: 4px 3px; text-decoration: underline; text-underline-offset: 3px; }
+.status-bar { height: 12px; display: flex; overflow: hidden; border-radius: 4px; background: #e5e8e3; margin: 11px 0 15px; }
+.status-bar span { background: var(--status-color); }
+#status-list { padding: 0; list-style: none; border-top: 1px solid var(--line); }
+#status-list li { border-bottom: 1px solid var(--line); }
+.status-button { display: flex; align-items: center; width: 100%; min-height: 41px; gap: 9px; padding: 5px 3px; border: 0; background: transparent; text-align: left; border-radius: 4px; font-size: 14px; }
+.status-button:hover, .status-button[aria-pressed="true"] { background: #e8efe8; }
+.status-button strong { margin-left: auto; font-size: 15px; }
+.status-button small { font-size: 11px; color: var(--muted); margin-left: -5px; }
+.swatch { width: 11px; height: 11px; margin: 0 3px; flex: 0 0 11px; border-radius: 50%; background: var(--status-color); }
+.sidebar-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 5px; font-size: 11px; line-height: 1.5; color: var(--muted); }
+.sidebar-footer a { width: fit-content; color: inherit; text-underline-offset: 3px; }
+
+.map-frame { position: sticky; top: 0; height: 100dvh; min-width: 0; background: #e9efe9; }
+#map { position: absolute; inset: 0; }
+.map-top { position: absolute; z-index: 1; top: 18px; left: 18px; right: 18px; display: flex; justify-content: space-between; pointer-events: none; }
+.map-region, #reset-view, .map-key, .map-status { background: #fff; box-shadow: 0 2px 9px #18372a1c; border: 1px solid #dde4dc; border-radius: 8px; }
+.map-region { padding: 9px 12px; font-size: 14px; font-weight: 750; color: var(--green); }
+#reset-view { padding: 8px 11px; font-size: 12px; font-weight: 700; pointer-events: auto; }
+#reset-view:hover { background: #f0f5ef; }
+.map-key { display: flex; align-items: center; gap: 11px; position: absolute; left: 18px; bottom: 25px; padding: 10px 13px; pointer-events: none; }
+.map-key strong, .map-key span { display: block; }
+.map-key strong { font-size: 13px; }
+.map-key div > span { color: var(--muted); font-size: 11px; margin-top: 3px; }
+.map-key .mini-columns { display: flex; gap: 3px; align-items: end; height: 25px; padding-right: 10px; border-right: 1px solid var(--line); }
+.mini-columns i { display: block; background: #00a579; width: 5px; height: 8px; box-shadow: inset -2px 0 #0002; }
+.mini-columns i:nth-child(2) { height: 15px; }
+.mini-columns i:nth-child(3) { height: 24px; }
+.map-status { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 11px 15px; font-size: 13px; text-align: center; max-width: calc(100% - 36px); }
+.maplibregl-popup-content { min-width: 180px; max-width: 270px; color: #172720; font-family: inherit; border-radius: 9px !important; padding: 13px 16px !important; }
+.station-popup h3 { margin: 0 12px 4px 0; line-height: 1.35; font-size: 15px; }
+.station-popup p { color: var(--muted); margin: 0 0 8px; line-height: 1.4; }
+.station-popup ul { display: grid; gap: 3px; margin-top: 6px; padding: 0; list-style: none; }
+.station-popup li { display: flex; align-items: center; gap: 5px; }
+.station-popup li strong { margin-left: auto; }
+
+@media (max-width: 760px) {
+  .dashboard { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
+  .map-frame { grid-row: 1; position: relative; height: 62dvh; min-height: 340px; }
+  .sidebar { grid-row: 2; min-height: auto; border-right: 0; border-top: 1px solid var(--line); padding: 18px 19px; }
+  .masthead { padding-bottom: 16px; }
+  .overview { padding-top: 17px; padding-bottom: 16px; }
+  .map-top { inset: 12px 12px auto; }
+  .map-key { left: 12px; bottom: 25px; padding: 8px; }
+  .map-key div > span { display: none; }
+}
