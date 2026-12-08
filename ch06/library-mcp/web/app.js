@@ -1,251 +1,181 @@
-'use strict';
+import { createLibraryMap } from './map.js';
 
-const $ = id => document.getElementById(id);
+const byId = (id) => document.getElementById(id);
 const number = new Intl.NumberFormat('ko-KR');
-const PAGE_SIZE = 20;
-let data, map, activePopup, mapReady = false, selectedId = '', filtered = [], page = 0;
-const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const flyDuration = () => reduceMotion() ? 0 : 1400;
-const coordinate = value => value === null || value === undefined || String(value).trim() === '' ? null : Number(value);
-function hasCoordinates(library) {
-  const lat = coordinate(library.latitude), lng = coordinate(library.longitude);
-  return lat !== null && lng !== null && Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 && !(lat === 0 && lng === 0);
-}
+const regionInput = byId('region');
+const searchInput = byId('search');
+const mapStatus = byId('map-status');
+const resultsList = byId('results');
+
+const DEFAULT_REGION = '서울특별시';
+
 function element(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
 }
-function makeChart(target, key) {
-  const regions = [...data.stats.regions].sort((a, b) => b[key] - a[key]);
-  const max = Math.max(...regions.map(r => r[key]), 1);
-  $(target).classList.toggle('books', key === 'bookCount');
-  for (const region of regions) {
-    const row = element('button', 'bar-row');
-    row.type = 'button';
-    row.dataset.region = region.sido;
-    row.setAttribute('aria-pressed', 'false');
-    row.setAttribute('aria-label', `${region.sido} ${key === 'bookCount' ? '장서' : '도서관'} ${number.format(region[key])}${key === 'bookCount' ? '권' : '개'}, 지도에서 보기`);
-    const track = element('span', 'bar-track');
-    const fill = element('span', 'bar-fill');
-    fill.style.setProperty('--width', `${region[key] / max * 100}%`);
-    track.append(fill);
-    row.append(element('span', 'bar-label', region.sido), track, element('span', 'bar-value', number.format(region[key])));
-    row.addEventListener('click', () => {
-      $('region').value = region.sido;
-      filterLibraries();
-      $('explore-title').scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
-    });
-    $(target).append(row);
-  }
+
+function metricCell(value, max, className) {
+  const cell = element('td');
+  const metric = element('div', className);
+  const track = element('span', 'bar-track');
+  track.setAttribute('aria-hidden', 'true');
+  const bar = element('span', 'bar-fill');
+  bar.style.width = (max ? (100 * value) / max : 0) + '%';
+  track.append(bar);
+  metric.append(element('span', 'metric-value', number.format(value)), track);
+  cell.append(metric);
+  return cell;
 }
-function mapNotice(message) {
-  $('map-status').hidden = false;
-  $('map-status').textContent = message;
-}
-function initializeMap() {
-  if (!window.maplibregl) {
-    mapNotice('3D 지도 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침하세요. 도서관 검색은 사용할 수 있습니다.');
-    return;
-  }
-  try {
-    map = new maplibregl.Map({
-      container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
-      center: [127.6, 36.2], zoom: 6.5, pitch: 55, bearing: -18,
-      maxPitch: 75, attributionControl: false, renderWorldCopies: false
-    });
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
-    map.addControl(new maplibregl.AttributionControl({ compact: false }), 'bottom-right');
-    // Keep POI labels usable when the upstream sprite lacks an icon.
-    map.on('styleimagemissing', event => {
-      if (map.hasImage(event.id)) return;
-      const size = 16, pixels = new Uint8Array(size * size * 4);
-      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-        const distance = Math.hypot(x - 7.5, y - 7.5);
-        if (distance > 5.5) continue;
-        const i = (y * size + x) * 4;
-        const color = distance > 4 ? [255, 255, 255] : [119, 139, 132];
-        pixels.set([...color, 255], i);
+
+function renderChart(regions) {
+  const maxLibraries = Math.max(...regions.map((region) => region.libraryCount));
+  const maxBooks = Math.max(...regions.map((region) => region.bookCount));
+  const rows = regions.map((region) => {
+    const row = element('tr');
+    const heading = element('th');
+    heading.scope = 'row';
+    const button = element('button', 'region-button', region.sido);
+    button.type = 'button';
+    button.value = region.sido;
+    button.setAttribute('aria-controls', 'map results');
+    button.setAttribute('aria-pressed', 'false');
+    button.addEventListener('click', () => {
+      regionInput.value = region.sido;
+      regionInput.dispatchEvent(new Event('change'));
+      // In the single-column layout the map is below the chart.
+      if (window.matchMedia('(max-width: 860px)').matches) {
+        regionInput.focus({ preventScroll: true });
+        byId('finder-title').scrollIntoView({ block: 'start' });
       }
-      map.addImage(event.id, { width: size, height: size, data: pixels });
     });
-    map.touchZoomRotate.enableRotation();
-    map.touchPitch.enable();
-    map.on('error', () => mapNotice('일부 지도 데이터를 불러오지 못했습니다. 인터넷 연결을 확인하세요. 도서관 검색은 계속 사용할 수 있습니다.'));
-    map.on('load', () => {
-      mapReady = true;
-      map.addSource('libraries', { type: 'geojson', data: pillarData() });
-      // Liberty supplies building polygons and their extrusion heights.
-      map.setPaintProperty('building-3d', 'fill-extrusion-color', '#bccac6');
-      map.setPaintProperty('building-3d', 'fill-extrusion-opacity', 0.9);
-      map.addLayer({ id: 'library-columns', type: 'fill-extrusion', source: 'libraries', paint: {
-        'fill-extrusion-color': ['case', ['==', ['get', 'id'], selectedId], '#e7a159', '#208b79'],
-        'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.92
-      } });
-      map.addSource('library-locations', { type: 'geojson', data: locationData() });
-      map.addLayer({ id: 'library-dots', type: 'circle', source: 'library-locations', maxzoom: 13, paint: {
-        'circle-radius': 3, 'circle-color': '#208b79', 'circle-stroke-color': '#fff', 'circle-stroke-width': 0.7
-      } });
-      for (const layer of ['library-columns', 'library-dots']) {
-        map.on('click', layer, event => {
-          const id = event.features?.[0]?.properties?.id;
-          const library = filtered.find(l => l.id === id);
-          if (library) selectLibrary(library);
-        });
-        map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer'; });
-        map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = ''; });
-      }
-      map.on('zoomend', () => { if (mapReady) map.getSource('libraries').setData(pillarData()); });
-      map.on('moveend', () => {
-        $('map').dataset.pitch = map.getPitch().toFixed(1);
-        $('map').dataset.bearing = map.getBearing().toFixed(1);
-        $('map').dataset.zoom = map.getZoom().toFixed(2);
-        $('tilt-map').textContent = `기울기 ${Math.round(map.getPitch())}°`;
-      });
-      map.on('idle', () => {
-        $('map').dataset.ready = 'true';
-        $('map').dataset.buildingCount = String(map.queryRenderedFeatures({ layers: ['building-3d'] }).length);
-        $('map').dataset.columnCount = String(map.queryRenderedFeatures({ layers: ['library-columns'] }).length);
-      });
-      for (const id of ['tilt-map', 'rotate-map', 'home-map']) $(id).disabled = false;
-      $('tilt-map').addEventListener('click', () => map.easeTo({ pitch: map.getPitch() >= 60 ? 0 : map.getPitch() < 25 ? 55 : 70, duration: reduceMotion() ? 0 : 700 }));
-      $('rotate-map').addEventListener('click', () => map.easeTo({ bearing: map.getBearing() + 45, duration: reduceMotion() ? 0 : 800 }));
-      $('home-map').addEventListener('click', flyToResults);
-      updateMap();
-    });
-  } catch (error) {
-    if (map) map.remove();
-    map = null;
-    mapNotice('이 브라우저에서 3D 지도를 시작하지 못했습니다. WebGL을 지원하는 브라우저로 열어주세요. 검색과 차트는 사용할 수 있습니다.');
-    console.error(error);
-  }
+    heading.append(button);
+    row.append(heading, metricCell(region.libraryCount, maxLibraries, 'metric'),
+      metricCell(region.bookCount, maxBooks, 'metric books'));
+    return row;
+  });
+  byId('chart-rows').replaceChildren(...rows);
 }
-function locationData() {
-  return { type: 'FeatureCollection', features: filtered.filter(hasCoordinates).map(l => ({
-    type: 'Feature', properties: { id: l.id }, geometry: { type: 'Point', coordinates: [coordinate(l.longitude), coordinate(l.latitude)] }
-  })) };
+
+function popupContent(library) {
+  const popup = element('div');
+  popup.append(
+    element('strong', '', library.name),
+    element('p', '', library.address || '주소 정보 없음'),
+    element('p', '', library.bookCount == null ? '장서 정보 없음' : '장서 ' + number.format(library.bookCount) + '권')
+  );
+  if (library.dataAsOf) popup.append(element('p', '', '데이터 기준일 ' + library.dataAsOf));
+  return popup;
 }
-function pillarData() {
-  // Only footprint width changes with zoom; all heights use the same linear scale.
-  const radius = Math.max(22, Math.min(1600, 45 * 2 ** (13 - (map?.getZoom() ?? 7))));
-  return { type: 'FeatureCollection', features: filtered.filter(hasCoordinates).map(l => {
-    const lat = coordinate(l.latitude), lng = coordinate(l.longitude);
-    const ring = [];
-    for (let i = 0; i < 12; i++) {
-      const angle = i / 12 * 2 * Math.PI;
-      ring.push([lng + Math.cos(angle) * radius / (111320 * Math.cos(lat * Math.PI / 180)), lat + Math.sin(angle) * radius / 111320]);
+
+function renderResults(libraries, focusLibrary) {
+  const rows = document.createDocumentFragment();
+  for (const library of libraries) {
+    const row = element('li', 'result-row');
+    const canFocus = focusLibrary && library.coordinates;
+    const name = element(canFocus ? 'button' : 'span', 'result-name', library.name);
+    if (canFocus) {
+      name.type = 'button';
+      name.setAttribute('aria-label', library.name + ' 지도에서 보기');
+      name.addEventListener('click', () => focusLibrary(library));
     }
-    ring.push([...ring[0]]);
-    return { type: 'Feature', properties: { id: l.id, books: l.bookCount ?? 0, height: Math.max(0, l.bookCount ?? 0) * 0.002 }, geometry: { type: 'Polygon', coordinates: [ring] } };
-  }) };
-}
-function flyToResults() {
-  if (!mapReady) return;
-  const located = filtered.filter(hasCoordinates);
-  if (!located.length) return;
-  const bounds = new maplibregl.LngLatBounds();
-  located.forEach(l => bounds.extend([coordinate(l.longitude), coordinate(l.latitude)]));
-  map.fitBounds(bounds, { padding: { top: 75, bottom: 100, left: 40, right: 55 }, maxZoom: 12.5, pitch: 55, bearing: map.getBearing(), duration: flyDuration(), linear: false });
-}
-function popup(library) {
-  const container = element('div');
-  container.append(element('strong', '', library.name), element('div', 'popup-meta', library.address || '주소 정보 없음'), element('div', 'popup-meta', `${library.type || '유형 정보 없음'} · 장서 ${library.bookCount === null ? '정보 없음' : number.format(library.bookCount) + '권'}`), element('div', 'popup-meta', `데이터 기준일 ${library.dataDate || '정보 없음'}`));
-  return container;
-}
-function updateMap() {
-  const located = filtered.filter(hasCoordinates);
-  const missing = filtered.length - located.length;
-  $('map-count').textContent = map ? `지도 ${number.format(located.length)}개 · 좌표 없음/오류 ${number.format(missing)}개` : `지도 사용 불가 · 유효 좌표 ${number.format(located.length)}개`;
-  $('map').dataset.markerCount = map ? String(located.length) : '0';
-  if (!mapReady) return;
-  activePopup?.remove();
-  map.setPaintProperty('library-columns', 'fill-extrusion-color', '#208b79');
-  map.getSource('libraries').setData(pillarData());
-  map.getSource('library-locations').setData(locationData());
-  flyToResults();
-}
-function selectLibrary(library) {
-  selectedId = library.id;
-  const index = filtered.findIndex(l => l.id === library.id);
-  if (index >= 0) page = Math.floor(index / PAGE_SIZE);
-  renderResults();
-  if (mapReady && hasCoordinates(library)) {
-    const center = [coordinate(library.longitude), coordinate(library.latitude)];
-    map.setPaintProperty('library-columns', 'fill-extrusion-color', ['case', ['==', ['get', 'id'], library.id], '#e7a159', '#208b79']);
-    activePopup?.remove();
-    activePopup = new maplibregl.Popup({ offset: 12, maxWidth: '260px' }).setLngLat(center).setDOMContent(popup(library)).addTo(map);
-    map.flyTo({ center, zoom: 15.5, pitch: 60, bearing: map.getBearing(), duration: flyDuration() });
+    const address = library.address || '주소 정보 없음';
+    row.append(name, element('span', 'result-address',
+      library.coordinates ? address : address + ' · 좌표 없음'));
+    rows.append(row);
   }
-  const selected = $('result-list').querySelector('[aria-pressed="true"]');
-  if (selected) selected.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  resultsList.replaceChildren(rows);
+  resultsList.scrollTop = 0;
+  resultsList.hidden = libraries.length === 0;
+  byId('empty').hidden = libraries.length > 0;
 }
-function renderResults() {
-  const list = $('result-list');
-  list.replaceChildren();
-  const start = page * PAGE_SIZE;
-  for (const library of filtered.slice(start, start + PAGE_SIZE)) {
-    const item = element('button', 'library-item');
-    item.type = 'button';
-    item.setAttribute('aria-pressed', String(selectedId === library.id));
-    item.append(element('span', 'library-name', library.name), element('span', 'library-address', library.address || `${library.sido} ${library.sigungu}`));
-    const meta = element('span', 'library-meta');
-    meta.append(element('span', '', library.type || '유형 정보 없음'), element('span', '', library.bookCount === null ? '장서 정보 없음' : `${number.format(library.bookCount)}권`));
-    if (!hasCoordinates(library)) meta.append(element('span', '', '좌표 없음/오류'));
-    if (!map && hasCoordinates(library)) meta.append(element('span', '', '지도 사용 불가'));
-    item.append(meta);
-    item.addEventListener('click', () => selectLibrary(library));
-    list.append(item);
-  }
-  if (!filtered.length) list.append(element('p', 'empty', '검색 결과가 없습니다. 다른 이름으로 검색하거나 지역 필터를 바꿔보세요.'));
-  $('result-count').textContent = `${number.format(filtered.length)}개`;
-  $('page-info').textContent = filtered.length ? `${number.format(start + 1)}–${number.format(Math.min(start + PAGE_SIZE, filtered.length))} / ${number.format(filtered.length)}` : '0개';
-  $('prev').disabled = page === 0;
-  $('next').disabled = start + PAGE_SIZE >= filtered.length;
-  list.scrollTop = 0;
+
+function normalizeName(value) {
+  return value.normalize('NFC').toLocaleLowerCase('ko-KR').replace(/\s+/g, '');
 }
-function filterLibraries() {
-  const region = $('region').value;
-  const query = $('search').value.trim().normalize('NFKC').toLocaleLowerCase('ko-KR');
-  filtered = data.libraries.filter(library => (!region || library.sido === region) && (!query || library.name.normalize('NFKC').toLocaleLowerCase('ko-KR').includes(query))).sort((a, b) => a.name.localeCompare(b.name, 'ko-KR'));
-  page = 0;
-  selectedId = '';
-  $('results-title').textContent = region || '전국 도서관';
-  document.querySelectorAll('.bar-row').forEach(row => row.setAttribute('aria-pressed', String(row.dataset.region === region)));
-  renderResults();
-  updateMap();
-}
+
 async function start() {
-  try {
-    const response = await fetch('data/libraries.json');
-    if (!response.ok) throw new Error(`데이터 HTTP ${response.status}`);
-    data = await response.json();
-    if (data.libraries.length !== data.stats.totalLibraries) throw new Error('도서관 데이터 수와 집계가 일치하지 않습니다.');
-    $('total-libraries').textContent = number.format(data.stats.totalLibraries);
-    $('total-books').textContent = number.format(data.stats.totalBooks);
-    $('total-regions').textContent = number.format(data.stats.regions.length);
-    for (const r of data.stats.regions) {
-      const option = element('option', '', r.sido);
-      option.value = r.sido;
-      $('region').append(option);
+  const response = await fetch('./libraries.json');
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  const data = await response.json();
+
+  byId('total-libraries').textContent = number.format(data.totalLibraries);
+  byId('total-books').textContent = number.format(data.totalBooks);
+  byId('total-regions').textContent = number.format(data.regions.length);
+  const footer = byId('source');
+  footer.textContent = '자료 · ' + data.source + ' · 장서 기준 ' + data.bookCountColumn
+    + ' · 데이터 기준일 ' + data.dataAsOf.join(' ~ ');
+  if (data.missingBookCount) footer.append(' · 장서 값 누락 ' + number.format(data.missingBookCount) + '곳');
+  footer.hidden = false;
+
+  renderChart(data.regions);
+  const chartButtons = Array.from(byId('chart-rows').querySelectorAll('button'));
+  regionInput.append(...data.regions.map(({ sido }) => new Option(sido, sido)));
+  regionInput.value = data.regions.some(({ sido }) => sido === DEFAULT_REGION) ? DEFAULT_REGION : '';
+  const libraries = data.libraries
+    .map((library) => ({ ...library, searchableName: normalizeName(library.name) }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+
+  byId('panels').hidden = false;
+  let mapView = null;
+  let cameraTimer;
+
+  function focusLibrary(library) {
+    clearTimeout(cameraTimer);
+    mapView.focusLibrary(library);
+  }
+
+  function update(movement, delay = 0) {
+    clearTimeout(cameraTimer);
+    const region = regionInput.value;
+    const search = normalizeName(searchInput.value);
+    const regionalLibraries = region ? libraries.filter((library) => library.sido === region) : libraries;
+    const matches = regionalLibraries.filter((library) => library.searchableName.includes(search));
+    const located = matches.filter((library) => library.coordinates);
+    const missing = matches.length - located.length;
+    if (mapView) {
+      mapView.setLibraries(located);
+      if (movement) {
+        const points = movement === 'region'
+          ? (region ? regionalLibraries.filter((library) => library.coordinates) : [])
+          : located;
+        const fly = () => mapView.flyToLibraries(points, movement === 'region' && !region);
+        if (delay) cameraTimer = setTimeout(fly, delay);
+        else fly();
+      }
     }
-    makeChart('library-chart', 'libraryCount');
-    makeChart('book-chart', 'bookCount');
-    initializeMap();
-    const dates = data.libraries.map(l => l.dataDate).filter(Boolean).sort();
-    $('data-note').textContent = `도서관별 데이터 기준일: ${dates[0] || '정보 없음'} ~ ${dates.at(-1) || '정보 없음'} · 장서 값 누락 ${data.stats.missingBookCount}개`;
-    $('region').addEventListener('change', filterLibraries);
-    let searchTimer;
-    $('search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(filterLibraries, 160); });
-    $('reset').addEventListener('click', () => { clearTimeout(searchTimer); $('region').value = ''; $('search').value = ''; filterLibraries(); });
-    $('prev').addEventListener('click', () => { page--; renderResults(); });
-    $('next').addEventListener('click', () => { page++; renderResults(); });
-    for (const id of ['region', 'search', 'reset']) $(id).disabled = false;
-    $('load-status').textContent = '';
-    filterLibraries();
+    renderResults(matches, mapView ? focusLibrary : null);
+    for (const button of chartButtons) {
+      button.setAttribute('aria-pressed', String(button.value === region));
+    }
+    const status = byId('results-status');
+    status.replaceChildren('검색 결과 ', element('strong', '', number.format(matches.length) + '곳'));
+    if (mapView) status.append(' · 지도 ' + number.format(located.length) + '곳');
+    if (missing) status.append(' · 좌표 없음 ' + number.format(missing) + '곳');
+  }
+
+  regionInput.addEventListener('change', () => update('region'));
+  searchInput.addEventListener('input', (event) => {
+    if (!event.isComposing) update(searchInput.value.trim() ? 'search' : 'region', 150);
+  });
+  update();
+  byId('load-status').hidden = true;
+  try {
+    mapView = await createLibraryMap(byId('map'), popupContent);
+    byId('map-controls').hidden = false;
+    byId('map-legend').hidden = false;
+    mapStatus.hidden = true;
+    update(searchInput.value.trim() ? 'search' : (regionInput.value !== DEFAULT_REGION ? 'region' : undefined));
   } catch (error) {
-    $('load-status').textContent = '데이터를 불러오지 못했습니다. 로컬 HTTP 서버로 열었는지 확인하고 새로고침하세요.';
-    console.error(error);
+    mapStatus.textContent = '3D 지도를 열 수 없습니다. 아래 목록에서 도서관을 찾을 수 있습니다.';
+    console.error('3D 지도 초기화 실패:', error);
   }
 }
-start();
+
+start().catch((error) => {
+  byId('panels').hidden = true;
+  byId('load-status').hidden = false;
+  byId('load-status').textContent = '도서관 데이터를 불러올 수 없습니다. 로컬 서버에서 페이지를 다시 열어 주세요.';
+  console.error('도서관 앱 초기화 실패:', error);
+});

@@ -1,6 +1,6 @@
 # 6장 MCP로 외부 도구와 데이터 연결하기
 
-『코덱스 완벽 가이드』 6장 실습 자료입니다. 챗GPT 앱(macOS)과 Codex CLI 0.160.0, GPT-6.1-Sol(medium)로 진행했습니다. 작성 기준일은 2026년 10월 3일입니다.
+『코덱스 완벽 가이드』 6장 실습 자료입니다. 챗GPT 앱(macOS)과 Codex CLI 0.174.0, GPT-6.2-Sol(medium)로 진행했습니다. 작성 기준일은 2026년 12월 7일입니다.
 
 | 폴더·파일 | 내용 |
 |---|---|
@@ -49,18 +49,16 @@ codex mcp login notion_mcp
 
 > **실습 전용입니다.** 이 서버와 데이터, 웹앱은 개인 학습과 실습에만 사용하세요. 서버나 웹앱을 인터넷에 배포하거나, 가공한 데이터를 공개·재배포하지 마세요. 공공데이터마다 이용 조건이 다르고, 조건이나 관련 법령을 어기면 법적 책임을 질 수 있습니다. 실제로 공개하려면 데이터 페이지의 이용 조건을 먼저 확인하세요. 이 서버는 전화번호 열을 읽지 않습니다.
 
-저장소에는 원본 CSV와 수집한 JSON(`web/data/`)을 넣지 않았습니다. 직접 내려받고 만들어 보세요.
+저장소에는 원본 CSV와 수집한 JSON(`web/libraries.json`)을 넣지 않았습니다. 직접 내려받고 만들어 보세요.
 
-### 1. 데이터 준비와 서버 빌드
+### 1. 데이터 준비와 의존성 설치
 
 1. 공공데이터포털에서 전국도서관표준데이터 CSV를 내려받아 `library-mcp/전국도서관표준데이터.csv`로 저장합니다. 파일은 CP949로 인코딩되어 있습니다.
-2. 서버를 빌드하고 테스트합니다.
+2. 의존성을 설치합니다.
 
 ```sh
 cd library-mcp
 npm ci
-npm run build
-npm test
 ```
 
 ### 2. 챗GPT 앱에 STDIO 서버로 등록
@@ -72,7 +70,7 @@ npm test
 | Name | `library-mcp` |
 | Type | STDIO |
 | Command to launch | node 실행 파일의 절대 경로(`which node`로 확인) |
-| Arguments | `library-mcp/dist/server.js`의 절대 경로 |
+| Arguments | `library-mcp/server.mjs`의 절대 경로 |
 
 ### 3. 책에서 사용한 프롬프트
 
@@ -104,6 +102,6 @@ http://127.0.0.1:8765 에서 엽니다. 내 컴퓨터에서만 실행하세요. 
 
 ![3D 지도 화면](library-mcp/web/screenshots/maplibre-3d.jpg)
 
-책을 쓸 때의 결과: 서버 제작 4분 27초(3,601행, 테스트 4개 통과), 웹앱 제작 9분 5초(MCP 도구 호출 3,641번), 3D 전환 7분 9초.
+책을 쓸 때의 결과(GPT-6.2-Sol(medium)): 서버 제작 2분 19초(3,601행, 세 도구 실제 호출 검증), 웹앱 제작 5분 47초(MCP 도구 호출 3,639번), 3D 전환 4분 40초(장서 2,500권당 기둥 높이 1m).
 
 자세한 서버 구조는 [library-mcp/README.md](library-mcp/README.md), 웹앱은 [library-mcp/web/README.md](library-mcp/web/README.md)를 보세요.

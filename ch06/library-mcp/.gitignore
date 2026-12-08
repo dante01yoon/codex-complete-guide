@@ -1,6 +1,4 @@
 node_modules/
-dist/
 *.csv
+web/libraries.json
 web/data/
-verification-result.json
-web/verification.json
