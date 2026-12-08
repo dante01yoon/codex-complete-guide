@@ -2,331 +2,280 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f2ea">
   <title>틱택토</title>
   <style>
     :root {
       color-scheme: light;
-      font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-      color: #233631;
-      background: #f5f1e8;
-      --x: #206050;
-      --o: #a14330;
-      --line: #dbd2c2;
+      font-family: system-ui, sans-serif;
+      color: #292336;
+      background: #f7f2ea;
+      --paper: #fffdfa;
+      --x: #5633ac;
+      --o: #994025;
+      --line: #e3dbd1;
     }
 
     * { box-sizing: border-box; }
 
     body {
-      margin: 0;
       min-height: 100vh;
       min-height: 100svh;
+      margin: 0;
+      padding: max(12px, env(safe-area-inset-top))
+        max(12px, env(safe-area-inset-right))
+        max(12px, env(safe-area-inset-bottom))
+        max(12px, env(safe-area-inset-left));
       display: grid;
       place-items: center;
-      padding: clamp(16px, 4vw, 36px);
-      background: radial-gradient(ellipse at top, #fffcf5, transparent 72%);
+      background: radial-gradient(ellipse at top, #efe5fb, transparent 56%), #f7f2ea;
     }
 
     .game {
-      width: min(100%, 390px);
-      min-width: 0;
+      width: min(100%, 27rem);
+      padding: clamp(14px, 4vw, 30px);
+      display: grid;
+      gap: clamp(12px, 4vw, 22px);
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      background: var(--paper);
+      box-shadow: 0 16px 44px #39294a12;
     }
 
-    header {
-      margin-bottom: 20px;
-      text-align: center;
-    }
+    header { text-align: center; }
 
     h1 {
       margin: 0;
-      font-size: clamp(2.25rem, 9vw, 3.25rem);
-      line-height: 1.15;
+      font-size: clamp(2rem, 8vw, 3.25rem);
+      line-height: 1.1;
       letter-spacing: -.06em;
     }
 
-    header p {
-      margin: 8px 0 0;
-      color: #57645d;
+    .status {
+      width: fit-content;
+      min-width: 7rem;
+      margin: 10px auto 0;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: #efebf5;
       font-size: .9375rem;
-      line-height: 1.5;
+      font-weight: 750;
     }
+
+    .status[data-mark="X"] { background: #eee7ff; color: var(--x); }
+    .status[data-mark="O"] { background: #fbe9df; color: var(--o); }
 
     .scoreboard {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-      margin: 16px 0 0;
+      gap: 6px;
+      margin: 12px 0 0;
     }
 
-    .scoreboard > div {
-      padding: 8px 4px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: #fffdf8;
+    .scoreboard div {
+      padding: 5px 2px;
+      border-radius: 10px;
+      background: #f3eee8;
     }
 
-    .scoreboard dt { font-size: .8125rem; font-weight: 700; }
-
+    .scoreboard dt { font-size: .75rem; }
     .scoreboard dd {
-      margin: 2px 0 0;
-      font-size: 1.375rem;
+      margin: 0;
+      font-size: 1.125rem;
       font-weight: 750;
+      line-height: 1.2;
       font-variant-numeric: tabular-nums;
       overflow-wrap: anywhere;
     }
 
+    .scoreboard div:first-child { color: var(--x); }
+    .scoreboard div:nth-child(2) { color: var(--o); }
+
     .reset-scores {
       min-height: 44px;
-      margin-top: 8px;
+      margin-top: 6px;
       padding: 6px 12px;
       border: 1px solid var(--line);
-      border-radius: 12px;
-      color: inherit;
-      background: #fffdf8;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .play-area {
-      padding: clamp(12px, 4vw, 20px);
-      border: 1px solid var(--line);
-      border-radius: 24px;
-      background: #fffdf8;
-      box-shadow: 0 12px 26px #4c362111;
-    }
-
-    .status {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin: 0 0 14px;
-      font-weight: 700;
-      line-height: 1.35;
-    }
-
-    .status-mark {
-      display: grid;
-      place-items: center;
-      flex: 0 0 34px;
-      min-height: 34px;
       border-radius: 10px;
-      background: #ece8df;
-      font-size: 1.125rem;
+      background: var(--paper);
+      color: inherit;
+      font-size: .875rem;
+      font-weight: 700;
     }
-
-    .status-mark[data-mark="X"] { background: #e2eee7; }
-    .status-mark[data-mark="O"] { background: #f7e8df; }
 
     .board {
+      width: 100%;
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: clamp(6px, 2vw, 10px);
+      gap: 8px;
+      padding: 8px;
+      border-radius: 20px;
+      background: #f3eee8;
     }
 
     button {
       font: inherit;
       touch-action: manipulation;
+      cursor: pointer;
     }
 
     button:focus-visible {
-      outline: 3px solid #306acc;
+      outline: 3px solid var(--x);
       outline-offset: 2px;
     }
 
-    .cell {
-      display: grid;
-      place-items: center;
-      width: 100%;
+    .square {
       aspect-ratio: 1;
+      min-width: 0;
       padding: 0;
       border: 1px solid var(--line);
-      border-radius: 14px;
-      background: #f8f4eb;
-      font-size: clamp(2rem, 12vw, 3.5rem);
-      font-weight: 750;
-      line-height: 1;
-      cursor: pointer;
+      border-radius: 13px;
+      background: var(--paper);
+      color: inherit;
+      font: 750 clamp(2rem, 11vw, 4.25rem)/1 system-ui, sans-serif;
     }
 
-    [data-mark="X"] { color: var(--x); }
-    [data-mark="O"] { color: var(--o); }
-    .cell[aria-disabled="true"] { cursor: default; }
-
-    .cell.winner {
-      border-color: currentColor;
-      box-shadow: inset 0 0 0 1px currentColor;
-    }
-
-    .cell.winner[data-mark="X"] { background: #e2eee7; }
-    .cell.winner[data-mark="O"] { background: #f7e8df; }
+    .square[data-mark="X"] { color: var(--x); }
+    .square[data-mark="O"] { color: var(--o); }
+    .square[aria-disabled="true"] { cursor: default; }
+    .square.winner { border: 3px solid currentColor; }
+    .square.winner[data-mark="X"] { background: #eee7ff; }
+    .square.winner[data-mark="O"] { background: #fbe9df; }
 
     .restart {
-      width: 100%;
-      min-height: 46px;
-      margin-top: 14px;
-      padding: 8px 12px;
+      min-height: 44px;
+      padding: 8px 16px;
       border: 0;
       border-radius: 12px;
-      color: #fffdf8;
-      background: #254b3f;
+      background: #302542;
+      color: white;
       font-weight: 700;
-      cursor: pointer;
     }
 
     @media (hover: hover) {
-      .cell[aria-disabled="false"]:hover { background: #efe8da; }
-      .reset-scores:hover { background: #efe8da; }
-      .restart:hover { background: #1d392f; }
+      .square:not([aria-disabled="true"]):hover { background: #f4edff; }
+      .restart:hover { background: #483760; }
+      .reset-scores:hover { background: #f3eee8; }
     }
 
-    @media (min-width: 500px) and (max-height: 480px) {
-      body { padding: 12px; }
-
+    @media (orientation: landscape) and (max-height: 520px) and (min-width: 460px) {
       .game {
-        width: min(100%, 520px);
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 220px;
+        width: min(100%, 37rem);
+        grid-template-columns: minmax(8rem, 1fr) minmax(0, 1.5fr);
+        grid-template-rows: 1fr auto;
         align-items: center;
-        gap: 20px;
+        gap: 12px 20px;
+        padding: 14px;
       }
 
-      header { margin: 0; }
-      .play-area { padding: 10px; }
-      .status { margin-bottom: 8px; }
-      .board { width: min(100%, 170px); margin-inline: auto; gap: 6px; }
-      .cell { font-size: 2.25rem; }
-      .restart { margin-top: 8px; min-height: 44px; }
+      .board {
+        grid-area: 1 / 2 / 3 / 3;
+        justify-self: center;
+        width: clamp(10rem, calc(100svh - 56px), 17rem);
+        max-width: 100%;
+      }
+
+      .square { font-size: clamp(1.75rem, 13svh, 3.5rem); }
     }
   </style>
 </head>
 <body>
-  <main class="game">
+  <main class="game" aria-labelledby="title">
     <header>
-      <h1>틱택토</h1>
-      <p>번갈아 두고, 가로·세로·대각선으로 세 칸을 이으세요.</p>
+      <h1 id="title">틱택토</h1>
+      <p class="status" role="status">X 차례</p>
       <dl class="scoreboard" aria-label="점수판">
-        <div data-mark="X">
-          <dt>X 승리</dt>
-          <dd id="score-x">0</dd>
-        </div>
-        <div data-mark="O">
-          <dt>O 승리</dt>
-          <dd id="score-o">0</dd>
-        </div>
-        <div>
-          <dt>무승부</dt>
-          <dd id="score-draw">0</dd>
-        </div>
+        <div><dt>X 승리</dt><dd id="score-x">0</dd></div>
+        <div><dt>O 승리</dt><dd id="score-o">0</dd></div>
+        <div><dt>무승부</dt><dd id="score-draw">0</dd></div>
       </dl>
       <button class="reset-scores" type="button">점수 초기화</button>
     </header>
-    <div class="play-area">
-      <p class="status" role="status" aria-atomic="true">
-        <span class="status-mark" aria-hidden="true" data-mark="X">X</span>
-        <span id="message">X 차례</span>
-      </p>
-      <div class="board" role="group" aria-label="틱택토 보드">
-        <button class="cell" type="button" aria-label="1행 1열, 빈 칸"></button>
-        <button class="cell" type="button" aria-label="1행 2열, 빈 칸"></button>
-        <button class="cell" type="button" aria-label="1행 3열, 빈 칸"></button>
-        <button class="cell" type="button" aria-label="2행 1열, 빈 칸"></button>
-        <button class="cell" type="button" aria-label="2행 2열, 빈 칸"></button>
-        <button class="cell" type="button" aria-label="2행 3열, 빈 칸"></button>
-        <button class="cell" type="button" aria-label="3행 1열, 빈 칸"></button>
-        <button class="cell" type="button" aria-label="3행 2열, 빈 칸"></button>
-        <button class="cell" type="button" aria-label="3행 3열, 빈 칸"></button>
-      </div>
-      <button class="restart" type="button">다시 시작</button>
-    </div>
+    <div class="board" role="group" aria-label="게임판"></div>
+    <button class="restart" type="button">다시 시작</button>
   </main>
 
   <script>
     const winningLines = [
       [0, 1, 2], [3, 4, 5], [6, 7, 8],
       [0, 3, 6], [1, 4, 7], [2, 5, 8],
-      [0, 4, 8], [2, 4, 6],
+      [0, 4, 8], [2, 4, 6]
     ];
-    const cells = document.querySelectorAll(".cell");
-    const message = document.querySelector("#message");
-    const statusMark = document.querySelector(".status-mark");
-    const restart = document.querySelector(".restart");
-    const scoreDisplays = {
-      X: document.querySelector("#score-x"),
-      O: document.querySelector("#score-o"),
-      draw: document.querySelector("#score-draw"),
+    const board = document.querySelector('.board');
+    const status = document.querySelector('.status');
+    const restart = document.querySelector('.restart');
+    const resetScores = document.querySelector('.reset-scores');
+    const scores = {
+      X: { count: 0, display: document.querySelector('#score-x') },
+      O: { count: 0, display: document.querySelector('#score-o') },
+      draw: { count: 0, display: document.querySelector('#score-draw') }
     };
-    const scores = { X: 0, O: 0, draw: 0 };
-    const board = Array(9).fill("");
-    let turn = "X";
-    let finished = false;
+    const squares = Array.from({ length: 9 }, (_, index) => {
+      const square = document.createElement('button');
+      square.type = 'button';
+      square.className = 'square';
+      square.addEventListener('click', () => play(index));
+      board.append(square);
+      return square;
+    });
 
-    function showStatus(label, mark = "") {
-      message.textContent = label;
-      statusMark.textContent = mark || "=";
-      statusMark.dataset.mark = mark;
-    }
+    let marks;
+    let turn;
+    let winningLine;
+    let finished;
 
-    function renderCell(cell, index) {
-      const mark = board[index];
-      const row = Math.floor(index / 3) + 1;
-      const column = index % 3 + 1;
-      cell.textContent = mark;
-      cell.dataset.mark = mark;
-      cell.setAttribute("aria-label", `${row}행 ${column}열, ${mark || "빈 칸"}`);
-      cell.setAttribute("aria-disabled", String(finished || mark !== ""));
-    }
-
-    function recordResult(result) {
-      scores[result] += 1;
-      scoreDisplays[result].textContent = scores[result];
-    }
-
-    function resetScores() {
-      for (const [result, display] of Object.entries(scoreDisplays)) {
-        scores[result] = 0;
-        display.textContent = scores[result];
+    function render() {
+      for (const [index, square] of squares.entries()) {
+        const mark = marks[index];
+        const row = Math.floor(index / 3) + 1;
+        const column = index % 3 + 1;
+        square.textContent = mark;
+        square.dataset.mark = mark;
+        square.setAttribute('aria-label', `${row}행 ${column}열, ${mark || '빈 칸'}`);
+        square.setAttribute('aria-disabled', Boolean(mark) || finished);
+        square.classList.toggle('winner', winningLine?.includes(index) ?? false);
       }
+
+      status.dataset.mark = finished && !winningLine ? '' : turn;
+      status.textContent = winningLine ? `${turn} 승리!` : finished ? '무승부' : `${turn} 차례`;
     }
 
     function play(index) {
-      if (finished || board[index]) return;
+      if (finished || marks[index]) return;
 
-      board[index] = turn;
-      const wins = winningLines.filter(line => line.every(position => board[position] === turn));
-
-      if (wins.length > 0) {
-        finished = true;
-        recordResult(turn);
-        wins.flat().forEach(position => cells[position].classList.add("winner"));
-        showStatus(`${turn} 승리!`, turn);
-      } else if (board.every(Boolean)) {
-        finished = true;
-        recordResult("draw");
-        showStatus("무승부");
+      marks[index] = turn;
+      winningLine = winningLines.find(line => line.every(position => marks[position] === turn));
+      finished = Boolean(winningLine) || marks.every(Boolean);
+      if (finished) {
+        const score = scores[winningLine ? turn : 'draw'];
+        score.count += 1;
+        score.display.textContent = score.count;
       } else {
-        turn = turn === "X" ? "O" : "X";
-        showStatus(`${turn} 차례`, turn);
+        turn = turn === 'X' ? 'O' : 'X';
       }
-
-      cells.forEach(renderCell);
+      render();
     }
 
     function reset() {
-      board.fill("");
-      turn = "X";
+      marks = Array(9).fill('');
+      turn = 'X';
+      winningLine = undefined;
       finished = false;
-      cells.forEach(cell => cell.classList.remove("winner"));
-      cells.forEach(renderCell);
-      showStatus("X 차례", "X");
-      cells[0].focus();
+      render();
     }
 
-    cells.forEach((cell, index) => {
-      renderCell(cell, index);
-      cell.addEventListener("click", () => play(index));
+    restart.addEventListener('click', () => {
+      reset();
+      squares[0].focus();
     });
-    restart.addEventListener("click", reset);
-    document.querySelector(".reset-scores").addEventListener("click", resetScores);
+    resetScores.addEventListener('click', () => {
+      for (const score of Object.values(scores)) {
+        score.count = 0;
+        score.display.textContent = score.count;
+      }
+    });
+    reset();
   </script>
 </body>
 </html>
