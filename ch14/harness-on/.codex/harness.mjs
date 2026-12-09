@@ -79,6 +79,7 @@ function runCheck(script) {
   const result = spawnSync('npm', ['run', script], {
     cwd: root,
     encoding: 'utf8',
+    env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
     timeout: 45_000,
     maxBuffer: 512 * 1024,
   });
@@ -88,6 +89,7 @@ function runCheck(script) {
     .filter(Boolean)
     .join('\n')
     .trim()
+    .replace(/\x1b\[[0-9;]*m/g, '')
     .replace(new RegExp(liveKey.source, 'g'), '[운영 키 숨김]')
     .slice(-2400);
   return [`${script} 실패`, output].filter(Boolean).join('\n');
