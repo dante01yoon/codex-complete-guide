@@ -18,3 +18,9 @@ npm install
 npm run test      # 9 Test Files, 112 passed (93 + MCP·연동 19)
 npm run typecheck # tsc --noEmit PASS
 ```
+
+## 그림 자산 (`book-assets/figures/ch16-ko/`, 총 11장)
+- 신규 도식 3장: `16-ko_diag01_topology_graph.png`, `16-ko_diag02_role_switch_gate.png`, `16-ko_diag03_graph_lifecycle_summary.png` (+ SVG/HTML 원본)
+- 원문 터미널 출력 4장(`ev-booking — zsh`): `16-ko_02_parallel_review.png`, `16-ko_08_review_p1_pass.png`, `16-ko_12_mcp_hold_approve.png`, `16-ko_21_all_tests_pass.png`
+- 실화면 웹 UI 캡처 4장: `16-ko_09_graph_viewer.png`, `16-ko_17_payment_page.png`, `16-ko_18_payment_expired.png`, `16-ko_19_payment_confirmed.png` (확정 후 재열기 중복 화면 통합)
+- 배치·앵커 정의: `book-assets/figures/ch16-ko/specs.py`
