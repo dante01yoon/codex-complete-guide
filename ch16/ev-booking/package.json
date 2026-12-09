@@ -2,14 +2,11 @@
   "name": "ev-booking",
   "private": true,
   "type": "module",
-  "imports": {
-    "#booking/*": "./src/booking/*.ts",
-    "#mcp/*": "./src/mcp/*.ts"
-  },
   "engines": {
     "node": "24.x"
   },
   "scripts": {
+    "mcp": "node src/mcp/server.ts",
     "approve": "node src/mcp/approve.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
@@ -19,5 +16,9 @@
     "@vitest/ui": "^4.1.12",
     "typescript": "5.9.3",
     "vitest": "4.1.12"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
+    "zod": "^4.6.7"
   }
 }

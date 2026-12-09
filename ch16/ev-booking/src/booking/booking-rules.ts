@@ -1,10 +1,10 @@
-type ChargerKey = {
+export type ChargerKey = {
   operatorId: string;
   stationId: string;
   chargerId: string;
 };
 
-type BookingSlot = {
+export type BookingSlot = {
   charger: ChargerKey;
   startsAt: number;
   endsAt: number;
@@ -27,33 +27,33 @@ const FULL_REFUND_NOTICE_MS = 120 * 60 * 1000;
 const REGULAR_CHECK_IN_EARLY_MS = 10 * 60 * 1000;
 const REGULAR_CHECK_IN_LATE_MS = 15 * 60 * 1000;
 
-export function isValidBookingWindow(
-  { startsAt, endsAt }: Pick<BookingSlot, 'startsAt' | 'endsAt'>,
-  now: number,
-): boolean {
-  // KST is UTC+09:00, so its half-hour boundaries align with UTC's.
-  return startsAt > now && startsAt <= now + MAX_ADVANCE_MS &&
-    startsAt % HALF_HOUR_MS === 0 && BOOKING_LENGTHS_MS.includes(endsAt - startsAt);
-}
-
 export function isBookingTimeAvailable({
   request,
   confirmedBookings,
   now,
 }: BookingTimeQuery): boolean {
-  const { charger, startsAt, endsAt } = request;
+  return hasValidBookingTime(request, now) &&
+    !confirmedBookings.some((booking) => bookingSlotsOverlap(request, booking));
+}
 
-  if (!isValidBookingWindow(request, now)) {
-    return false;
-  }
+export function hasValidBookingTime({ startsAt, endsAt }: BookingSlot, now: number): boolean {
+  // KST is UTC+09:00, so its half-hour boundaries align with UTC's.
+  const validStart = startsAt > now && startsAt <= now + MAX_ADVANCE_MS &&
+    startsAt % HALF_HOUR_MS === 0;
 
-  return !confirmedBookings.some((booking) =>
-    booking.charger.operatorId === charger.operatorId &&
-    booking.charger.stationId === charger.stationId &&
-    booking.charger.chargerId === charger.chargerId &&
-    startsAt < booking.endsAt &&
-    booking.startsAt < endsAt
-  );
+  return validStart && BOOKING_LENGTHS_MS.includes(endsAt - startsAt);
+}
+
+export function isSameCharger(first: ChargerKey, second: ChargerKey): boolean {
+  return first.operatorId === second.operatorId &&
+    first.stationId === second.stationId &&
+    first.chargerId === second.chargerId;
+}
+
+export function bookingSlotsOverlap(first: BookingSlot, second: BookingSlot): boolean {
+  return isSameCharger(first.charger, second.charger) &&
+    first.startsAt < second.endsAt &&
+    second.startsAt < first.endsAt;
 }
 
 export function calculateDriverCancellationRefund({
