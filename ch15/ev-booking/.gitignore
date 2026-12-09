@@ -1,15 +1,13 @@
 node_modules/
-.local/
-.playwright-mcp/
 dist/
 build/
 coverage/
-.vitest/
 *.log
 .env*
 .DS_Store
-Thumbs.db
 *.tmp
 *.swp
 .vscode/
 .idea/
+.env
+artifacts/
