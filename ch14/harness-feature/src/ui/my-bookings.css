@@ -1,0 +1,204 @@
+:root {
+  color-scheme: light;
+  --ink: #102b25;
+  --pine: #153c34;
+  --muted: #465f57;
+  --green: #097643;
+  --mint: #e1f5e9;
+  --line: #c9d9d1;
+  --paper: #f4f8f6;
+  --white: #fff;
+  font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2, p { margin: 0; }
+button { font: inherit; }
+
+.wrap { width: min(1060px, calc(100% - 56px)); margin-inline: auto; }
+.topbar { background: var(--white); border-bottom: 1px solid var(--line); }
+.bar-content, .brand, .notice { display: flex; align-items: center; }
+.bar-content { min-height: 64px; justify-content: space-between; gap: 12px; }
+.brand { gap: 10px; font-size: 20px; font-weight: 800; letter-spacing: -.04em; }
+.brand-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--green);
+  color: var(--white);
+}
+.brand-mark svg { width: 20px; }
+.mode { color: var(--pine); font-size: 15px; white-space: nowrap; }
+
+main.wrap { padding-block: 37px 48px; }
+h1 { font-size: clamp(34px, 4vw, 46px); line-height: 1.18; letter-spacing: -.065em; font-weight: 850; }
+.intro { margin-block: 10px 19px; color: var(--muted); font-size: 17px; line-height: 1.55; }
+.notice {
+  gap: 10px;
+  padding: 11px 16px;
+  margin-bottom: 22px;
+  border-radius: 11px;
+  background: var(--mint);
+  color: var(--pine);
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 650;
+}
+.info {
+  display: grid;
+  place-items: center;
+  flex: 0 0 18px;
+  height: 18px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font: 800 12px/1 system-ui, sans-serif;
+}
+.bookings { border: 1px solid var(--line); border-radius: 16px; background: var(--white); padding-inline: 13px; }
+.booking {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding: 19px 13px;
+}
+.booking:target { background: #f4faf6; box-shadow: inset 3px 0 var(--green); }
+.booking:focus { outline: none; }
+.booking + .booking { border-top: 1px solid var(--line); }
+.booking-info, .booking-action, .meta { display: flex; align-items: center; }
+.booking-info { gap: 22px; }
+.plug {
+  display: grid;
+  place-items: center;
+  flex: 0 0 84px;
+  height: 84px;
+  border-radius: 13px;
+  background: var(--mint);
+  color: var(--green);
+}
+.plug svg { width: 45px; }
+.remaining {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 3px 12px;
+  background: var(--mint);
+  color: #0b5032;
+  font-size: 15px;
+  line-height: 1.45;
+  letter-spacing: -.025em;
+}
+.station { margin-block: 5px; font-size: 21px; font-weight: 800; line-height: 1.25; letter-spacing: -.04em; }
+.meta { gap: 8px 12px; flex-wrap: wrap; color: var(--muted); font-size: 14px; }
+.status {
+  padding: 2px 8px;
+  border: 1px solid #52946e;
+  border-radius: 8px;
+  background: #eff9f2;
+  color: #155332;
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.cancelled .status { color: #78452b; background: #fff5ec; border-color: #c2977a; }
+.booking-action {
+  min-height: 75px;
+  justify-content: space-between;
+  gap: 12px;
+  border-left: 1px solid var(--line);
+  padding-left: 34px;
+}
+.refund span, .refund strong { display: block; }
+.refund span { color: var(--muted); font-size: 15px; }
+.refund strong { margin-top: 2px; font: 800 34px/1.16 system-ui, sans-serif; letter-spacing: -.05em; }
+.outline, .danger {
+  min-height: 44px;
+  padding: 8px 22px;
+  border: 1.5px solid var(--pine);
+  border-radius: 9px;
+  background: var(--white);
+  color: var(--pine);
+  font-weight: 760;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.outline:hover { background: var(--mint); }
+.booking-action .outline { min-width: 140px; }
+button:focus-visible { outline: 3px solid #227d57; outline-offset: 3px; }
+
+dialog {
+  width: min(500px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: 26px;
+  border: 2px solid var(--pine);
+  border-radius: 20px;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: 0 20px 70px #102b2535;
+}
+dialog::backdrop { background: #153c345e; }
+.dialog-top { display: flex; align-items: start; justify-content: space-between; gap: 8px; margin-bottom: 11px; }
+.dialog-top h2 { font-size: clamp(22px, 4vw, 29px); font-weight: 840; letter-spacing: -.055em; }
+.dialog-close {
+  min-width: 40px;
+  min-height: 40px;
+  margin: -6px -8px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--pine);
+  font: 28px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.dialog-close:hover { background: var(--mint); }
+.dialog-time { color: var(--muted); font-size: 15px; }
+.dialog-refund {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block: 17px 11px;
+  padding: 10px 15px;
+  border-radius: 10px;
+  background: var(--mint);
+  font-weight: 750;
+}
+.dialog-refund strong { font-size: 24px; }
+.dialog-note { color: var(--muted); font-size: 14px; line-height: 1.55; }
+.dialog-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+.danger { border-color: #9e3025; background: #9e3025; color: var(--white); }
+.danger:hover { border-color: #7f271e; background: #7f271e; }
+
+@media (max-width: 720px) {
+  .wrap { width: calc(100% - 36px); }
+  .bar-content { min-height: 57px; }
+  .brand { font-size: 17px; }
+  .brand-mark { flex-basis: 30px; height: 30px; }
+  .mode { font-size: 13px; }
+  main.wrap { padding-block: 27px 30px; }
+  .intro { font-size: 15px; }
+  .notice { font-size: 14px; padding-inline: 12px; }
+  .bookings { display: grid; gap: 12px; padding: 0; border: 0; background: none; }
+  .booking, .booking + .booking {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+    padding: 15px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--white);
+  }
+  .booking-info { gap: 16px; }
+  .plug { flex-basis: 72px; height: 69px; border-radius: 11px; }
+  .plug svg { width: 37px; }
+  .station { font-size: 18px; }
+  .remaining { padding-inline: 9px; font-size: 13px; }
+  .booking-action { min-height: 0; border-left: 0; border-top: 1px solid var(--line); padding: 10px 0 0; }
+  .refund strong { font-size: 27px; }
+  .refund span { font-size: 13px; }
+  .outline, .danger { padding-inline: 15px; font-size: 15px; }
+  .booking-action .outline { min-width: 120px; }
+}

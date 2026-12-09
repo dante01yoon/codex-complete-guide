@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>하네스 확인 화면</title>
+    <link rel="stylesheet" href="/style.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="page-header">
+        <div>
+          <h1>하네스 확인 화면</h1>
+          <p>서울 전기차 충전 예약 · 운전자 취소</p>
+        </div>
+        <button id="run-checks" class="primary" type="button" disabled>검사 실행</button>
+      </header>
+      <p id="feedback" class="feedback" role="status" hidden></p>
+
+      <div class="dashboard">
+        <section class="panel" data-section="refunds" aria-labelledby="refund-heading">
+          <h2 id="refund-heading">시점별 환불 금액</h2>
+          <p id="start-time" class="subtitle">예약 시작 12:00:00 KST</p>
+          <figure class="refund-chart">
+            <figcaption class="sr-only">환불 정책 구간. 시작 120분 전까지 3,000원, 시작 30분 전까지 1,500원, 이후 0원. 구간 너비는 개략 표시입니다.</figcaption>
+            <div class="chart" aria-hidden="true">
+              <div class="chart-axis">
+                <span>3,000원</span><span>1,500원</span><span>0원</span>
+              </div>
+              <div class="chart-plot">
+                <div class="chart-step full"><strong>3,000원</strong><span>10:00:00</span></div>
+                <div class="chart-step half"><strong>1,500원</strong><span>11:30:00</span></div>
+                <div class="chart-step zero"><strong>0원</strong></div>
+              </div>
+            </div>
+          </figure>
+          <div class="table-wrap">
+            <table>
+              <caption class="sr-only">운전자 취소 경계별 기대 금액과 예약 규칙 함수의 계산값</caption>
+              <thead><tr><th scope="col">취소 시각</th><th scope="col">기대 금액</th><th scope="col">계산 금액</th><th scope="col">일치</th></tr></thead>
+              <tbody id="refund-rows"><tr><td colspan="4">환불 계산값 확인 중</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="side">
+          <section class="panel" data-section="checks" aria-labelledby="checks-heading">
+            <h2 id="checks-heading">자동 검사 결과</h2>
+            <div class="check-list">
+              <div class="check" data-check="test">
+                <div class="check-row"><code>npm run test</code><span class="result">NOT_RUN</span></div>
+                <details hidden><summary>실행 로그</summary><pre></pre></details>
+              </div>
+              <div class="check" data-check="typecheck">
+                <div class="check-row"><code>npm run typecheck</code><span class="result">NOT_RUN</span></div>
+                <details hidden><summary>실행 로그</summary><pre></pre></details>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" data-section="test-files" aria-labelledby="files-heading">
+            <h2 id="files-heading">테스트 파일 변경</h2>
+            <p class="subtitle">Git 작업 트리 · <code>tests/</code></p>
+            <div class="files-summary" id="files-summary">
+              <div>
+                <strong id="files-status">확인 중</strong>
+                <p id="files-description">추적·스테이징·새 파일을 확인합니다.</p>
+              </div>
+              <button id="refresh" type="button" disabled>새로고침</button>
+            </div>
+            <ul id="file-paths" hidden></ul>
+            <p class="switch-status" id="switch-status" hidden></p>
+          </section>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

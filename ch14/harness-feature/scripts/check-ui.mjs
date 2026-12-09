@@ -1,120 +1,104 @@
+import { once } from 'node:events';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { spawn } from 'node:child_process';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
-import { randomUUID } from 'node:crypto';
-import { root, artifactRoot, logPath, baseURL, redact, stringify } from './ui-config.mjs';
+import { devServerUrl, startDevServer } from '../src/dev-server.ts';
 
-const startedAt = new Date().toISOString();
-const output = resolve(artifactRoot, `${startedAt.replace(/[:.]/g, '-')}-${randomUUID().slice(0, 8)}`);
-await mkdir(output, { recursive: true });
-const report = { status: 'PASS', startedAt, url: baseURL, server: null, screens: [], issues: [] };
-let ownedServer, browser, health;
-let childOutput = '';
-const abort = new AbortController();
-for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => abort.abort());
+const profiles = [
+  { name: 'mobile', viewport: { width: 390, height: 844 }, isMobile: true },
+  { name: 'desktop', viewport: { width: 1440, height: 900 }, isMobile: false },
+];
+const timeout = 15_000;
 
-async function probe() {
-  let response;
-  try { response = await fetch(`${baseURL}/__ui_health`, { signal: AbortSignal.timeout(800) }); }
-  catch (error) {
-    if (error.cause?.code === 'ECONNREFUSED') return null;
-    throw new Error('서버에 접속할 수 없거나 응답 시간이 초과됐습니다.');
-  }
-  let data;
-  try { data = await response.json(); } catch { /* unrelated server */ }
-  if (!response.ok || data?.service !== 'ev-booking-ui' || data.root !== root || !data.sessionId) {
-    throw new Error('이 포트는 현재 프로젝트의 UI 서버가 아닙니다. PORT를 변경하세요.');
-  }
-  return data;
-}
-async function stopOwnedServer() {
-  if (!ownedServer || ownedServer.exitCode !== null || ownedServer.signalCode !== null) return;
-  const exited = new Promise(resolveExit => ownedServer.once('exit', resolveExit));
-  ownedServer.kill('SIGTERM');
-  const timer = setTimeout(() => ownedServer.kill('SIGKILL'), 3000);
-  await exited;
-  clearTimeout(timer);
-}
-
-try {
-  health = await probe();
-  if (!health) {
-    ownedServer = spawn(process.execPath, [resolve(root, 'scripts/dev.mjs')], {
-      cwd: root, env: process.env, stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    ownedServer.on('error', error => { childOutput += redact(error.message); });
-    for (const stream of [ownedServer.stdout, ownedServer.stderr]) {
-      stream.on('data', chunk => { childOutput = (childOutput + redact(chunk)).slice(-24000); });
-    }
-    for (let attempt = 0; attempt < 40; attempt++) {
-      await delay(100, undefined, { signal: abort.signal });
-      if (ownedServer.exitCode !== null) throw new Error(`서버 시작 실패: ${childOutput}`);
-      health = await probe();
-      if (health) break;
-    }
-    if (!health || health.pid !== ownedServer.pid) throw new Error('점검용 서버 시작을 확인하지 못했습니다.');
-  }
-  report.server = { mode: ownedServer ? 'started' : 'reused', sessionId: health.sessionId };
-  browser = await chromium.launch({ timeout: 15000 });
-  for (const [name, width, height, mobile] of [
-    ['mobile', 390, 844, true], ['desktop', 1440, 900, false],
-  ]) {
-    abort.signal.throwIfAborted();
-    const screen = { name, viewport: { width, height }, status: 'PASS', issues: [], screenshot: null };
-    report.screens.push(screen);
-    const context = await browser.newContext({ viewport: screen.viewport,
-      isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1 });
-    const page = await context.newPage();
-    const issue = (kind, message) => screen.issues.push({ kind, message: redact(message) });
-    page.on('console', message => {
-      if (['error', 'warning'].includes(message.type())) issue(`console.${message.type()}`, message.text());
-    });
-    page.on('pageerror', error => issue('pageerror', error.message));
-    page.on('requestfailed', request => issue('requestfailed', `${request.url()} ${request.failure()?.errorText}`));
-    page.on('response', response => {
-      if (response.status() >= 400) issue('http', `${response.status()} ${response.url()}`);
-    });
-    try {
-      await page.goto(baseURL, { waitUntil: 'load', timeout: 15000 });
-      await page.evaluate(() => document.fonts.ready);
-      await delay(500, undefined, { signal: abort.signal });
-      screen.screenshot = `${name}.png`;
-      await page.screenshot({ path: resolve(output, screen.screenshot), fullPage: true, timeout: 15000 });
-    } catch (error) { issue('capture', error.message); }
-    finally { await context.close(); }
-    if (screen.issues.some(item => item.kind !== 'console.warning')) screen.status = 'FAIL';
-  }
-} catch (error) {
-  report.status = 'BLOCKED';
-  report.issues.push({ kind: 'environment', message: redact(error.message) });
-} finally {
-  try { await browser?.close(); await stopOwnedServer(); }
-  catch (error) { report.status = 'FAIL'; report.issues.push({ kind: 'cleanup', message: redact(error.message) }); }
+async function inspectPage(browser, url, output, { name, viewport, isMobile }) {
+  const context = await browser.newContext({ viewport, isMobile, hasTouch: isMobile });
   try {
-    const entries = (await readFile(logPath, 'utf8')).trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
-    const current = entries.filter(entry => entry.sessionId === health?.sessionId && entry.time >= startedAt);
-    await writeFile(resolve(output, 'server.log'), current.map(entry => stringify(entry)).join('\n') + '\n');
-    report.serverLog = { status: health ? 'PASS' : 'NOT_RUN', entries: current.length,
-      requests: current.filter(entry => entry.kind === 'request').length,
-      errors: current.filter(entry => entry.kind === 'error' || entry.status >= 400).length };
-  } catch (error) {
-    report.serverLog = { status: health ? 'FAIL' : 'NOT_RUN', entries: 0, errors: 0 };
-    if (health) { report.status = 'FAIL'; report.issues.push({ kind: 'server.log', message: redact(error.message) }); }
+    const page = await context.newPage();
+    const consoleLogs = [];
+    const errors = [];
+    page.on('console', (message) => {
+      consoleLogs.push({ level: message.type(), text: message.text() });
+    });
+    page.on('pageerror', (error) => errors.push({ type: 'javascript', text: error.message }));
+    page.on('requestfailed', (request) => {
+      errors.push({ type: 'network', url: request.url(), text: request.failure()?.errorText });
+    });
+    page.on('response', (response) => {
+      if (response.status() >= 400) {
+        errors.push({ type: 'http', url: response.url(), status: response.status() });
+      }
+    });
+
+    let httpStatus = null;
+    let title = null;
+    try {
+      const response = await page.goto(url, { waitUntil: 'load', timeout });
+      httpStatus = response?.status() ?? null;
+      title = await page.title();
+    } catch (error) {
+      errors.push({ type: 'navigation', text: error.message });
+    }
+
+    let screenshot = join(output, `${name}.png`);
+    try {
+      await page.screenshot({ path: screenshot, timeout });
+    } catch (error) {
+      errors.push({ type: 'screenshot', text: error.message });
+      screenshot = null;
+    }
+
+    const consoleErrors = consoleLogs.filter(({ level }) => level === 'error').length;
+    return {
+      name, viewport, url: page.url(), title, httpStatus, screenshot,
+      status: errors.length || consoleErrors ? 'FAIL' : 'PASS',
+      errors: [...errors],
+      console: [...consoleLogs],
+    };
+  } finally {
+    await context.close();
   }
-  if (report.screens.some(screen => screen.status === 'FAIL') || report.serverLog.errors > 0) report.status = 'FAIL';
-  report.finishedAt = new Date().toISOString();
-  const lines = [`UI check: ${report.status}`, `URL: ${baseURL}`, `Server: ${report.server?.mode ?? 'NOT_RUN'}`];
-  for (const screen of report.screens) {
-    lines.push(`${screen.name} ${screen.viewport.width}×${screen.viewport.height}: ${screen.status}; screenshot=${screen.screenshot ?? 'NOT_RUN'}; issues=${screen.issues.length}`);
-    lines.push(...screen.issues.map(item => `  ${item.kind}: ${item.message}`));
-  }
-  lines.push(`Server log: ${report.serverLog.status}; entries=${report.serverLog.entries}; errors=${report.serverLog.errors}`);
-  lines.push(...report.issues.map(item => `${item.kind}: ${item.message}`));
-  lines.push('범위: 초기 페이지 로드만 점검. 기능 검증·실제 휴대폰 검증은 NOT_RUN.', `Artifacts: ${output}`);
-  await writeFile(resolve(output, 'report.json'), stringify(report, 2) + '\n');
-  await writeFile(resolve(output, 'summary.txt'), lines.join('\n') + '\n');
-  console.log(lines.join('\n'));
-  process.exitCode = report.status === 'PASS' ? 0 : report.status === 'BLOCKED' ? 2 : 1;
 }
+
+async function main() {
+  const target = process.argv[2] ? new URL(process.argv[2]) : null;
+  if (target && !['http:', 'https:'].includes(target.protocol)) {
+    throw new Error('검사할 URL은 http:// 또는 https://로 시작해야 합니다.');
+  }
+
+  const server = target ? null : startDevServer();
+  try {
+    if (server) await once(server, 'listening');
+    const url = target?.href ?? devServerUrl(server);
+    const output = await mkdtemp(join(tmpdir(), 'ev-ui-check-'));
+    const browser = await chromium.launch({ channel: 'chrome', timeout });
+    try {
+      const results = [];
+      console.log(`검사 대상 ${url}`);
+      for (const profile of profiles) {
+        const result = await inspectPage(browser, url, output, profile);
+        results.push(result);
+        const { width, height } = result.viewport;
+        const warnings = result.console.filter(({ level }) => level === 'warning').length;
+        const consoleErrors = result.console.filter(({ level }) => level === 'error').length;
+        console.log(`${result.status} ${profile.name} ${width}×${height} | HTTP ${result.httpStatus ?? '미확인'}`
+          + ` | 브라우저 오류 ${result.errors.length} | 콘솔 ${result.console.length}건 (오류 ${consoleErrors}, 경고 ${warnings})`);
+        if (result.screenshot) console.log(`  ${result.screenshot}`);
+      }
+
+      const report = join(output, 'report.json');
+      await writeFile(report, `${JSON.stringify({ url, results }, null, 2)}\n`);
+      console.log(`상세 보고서 ${report}`);
+      if (results.some(({ status }) => status === 'FAIL')) process.exitCode = 1;
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    server?.close();
+  }
+}
+
+main().catch((error) => {
+  console.error(`화면 검사를 실행하지 못했습니다. ${error.message}`);
+  process.exitCode = 1;
+});

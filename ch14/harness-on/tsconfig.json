@@ -1,13 +1,11 @@
 {
   "compilerOptions": {
-    "target": "ES2023",
+    "target": "ES2022",
     "module": "NodeNext",
-    "moduleResolution": "NodeNext",
     "strict": true,
     "noEmit": true,
     "verbatimModuleSyntax": true,
-    "types": ["node"],
-    "skipLibCheck": true
+    "types": ["node"]
   },
-  "include": ["src/rules/**/*.ts", "tests/rules/**/*.ts", "vitest.config.ts"]
+  "include": ["src/**/*.ts", "tests/**/*.ts"]
 }
