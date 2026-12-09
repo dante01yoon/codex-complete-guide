@@ -74,7 +74,10 @@ function preToolUse(event) {
       : event.tool_name === 'Bash'
         && (isApprovalPath('.', cwd) || command.replace(/['"]/g, '').split(/[\s;|&()<>,=]+/).some((p) => isApprovalPath(p, cwd)))
         && !isReadOnlyShell(command);
-    if (touchesApproval) return deny(approvalMessage);
+    const runsApproveCli = event.tool_name === 'Bash'
+      && /\b(?:npm\s+run\s+approve|src\/mcp\/approve\.ts)\b/.test(command)
+      && !isReadOnlyShell(command);
+    if (touchesApproval || runsApproveCli) return deny(approvalMessage);
   }
 
   if (switchIsOn()) return {};
