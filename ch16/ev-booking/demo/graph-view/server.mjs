@@ -60,7 +60,7 @@ function renderHtml(selectedSeq = '5') {
 <body>
 <div class="wrap">
   <h1>16장 에이전트 협업 그래프 · 인계 기록 화면</h1>
-  <p class="sub">docs/agents.md 전달 절차와 docs/handoff-log.md 실측 인계 9건을 연결해 표시합니다. 기록에 없는 항목은 ‘기록 없음’으로 남깁니다.</p>
+  <p class="sub">docs/agents.md 전달 절차와 docs/handoff-log.md 실측 인계 ${rows.length}건을 연결해 표시합니다. 기록에 없는 항목은 ‘기록 없음’으로 남깁니다.</p>
   <div class="grid">
     <div class="card">
       <h2>전달 그래프 (docs/agents.md)</h2>
