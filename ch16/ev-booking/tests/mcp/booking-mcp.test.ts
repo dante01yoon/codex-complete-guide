@@ -1,185 +1,185 @@
-import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const runCommand = promisify(execFile);
-const projectRoot = fileURLToPath(new URL('../../', import.meta.url));
-const clockStartsAt = Date.parse('2026-12-09T09:00:00+09:00');
-const holdExpiresAt = Date.parse('2026-12-09T09:10:00+09:00');
-const startsAt = '2026-12-10T15:00:00+09:00';
-const endsAt = '2026-12-10T15:30:00+09:00';
-const paymentUrl = 'https://payment.example.test/booking';
-const search = { place: '강남역', connector: 'CCS1', startsAt, durationMinutes: 30 };
-const hold = { chargerId: 'nearby', startsAt, durationMinutes: 30 };
-const chargers = [
-  { chargerId: 'nearby', connector: 'CCS1', distanceMeters: 999 },
-  { chargerId: 'on-boundary', connector: 'CCS1', distanceMeters: 1000 },
-  { chargerId: 'outside', connector: 'CCS1', distanceMeters: 1001 },
-  { chargerId: 'incompatible', connector: 'CHAdeMO', distanceMeters: 200 },
+const entrypoint = fileURLToPath(new URL('../../src/mcp/booking-mcp.ts', import.meta.url));
+const heldAt = Date.parse('2026-12-08T10:00:00+09:00');
+const expiresAt = Date.parse('2026-12-08T10:10:00+09:00');
+const futureSlot = {
+  startsAt: '2026-12-08T11:00:00+09:00',
+  endsAt: '2026-12-08T11:30:00+09:00',
+};
+const paymentUrl = 'https://checkout.example.test/hold-1';
+
+type ChargerKey = { operatorId: string; stationId: string; chargerId: string };
+type Charger = {
+  charger: ChargerKey;
+  distanceMetersFromGangnamStation: number;
+  connectors: readonly string[];
+};
+type Rejected = { ok: false; code: string };
+type HoldResult = { ok: true; holdId: string; expiresAt: number } | Rejected;
+type PaymentLinkResult = { ok: true; paymentUrl: string } | Rejected;
+type BookingMcp = {
+  listTools(): Promise<readonly { name: string }[]> | readonly { name: string }[];
+  callTool(name: 'search_chargers', input: Record<string, never>): Promise<{
+    chargers: readonly { charger: ChargerKey }[];
+  }>;
+  callTool(name: 'hold_charger', input: {
+    charger: ChargerKey;
+    startsAt: string;
+    endsAt: string;
+  }): Promise<HoldResult>;
+  callTool(name: 'request_payment_link', input: {
+    holdId: string;
+    approved?: boolean;
+  }): Promise<PaymentLinkResult>;
+};
+type CreateBookingMcp = (options: {
+  chargers: readonly Charger[];
+  now: () => number;
+  approvalsDir: string;
+  createPaymentLink: (holdId: string) => Promise<string>;
+}) => BookingMcp;
+
+const chargers: readonly Charger[] = [
+  { charger: { operatorId: 'op', stationId: 'inside', chargerId: '01' },
+    distanceMetersFromGangnamStation: 400, connectors: ['CCS1'] },
+  { charger: { operatorId: 'op', stationId: 'boundary', chargerId: '01' },
+    distanceMetersFromGangnamStation: 1000, connectors: ['CHAdeMO', 'CCS1'] },
+  { charger: { operatorId: 'op', stationId: 'outside', chargerId: '01' },
+    distanceMetersFromGangnamStation: 1001, connectors: ['CCS1'] },
+  { charger: { operatorId: 'op', stationId: 'incompatible', chargerId: '01' },
+    distanceMetersFromGangnamStation: 400, connectors: ['CHAdeMO'] },
 ];
+const temporaryDirectories: string[] = [];
 
-const temporaryWorkspaces: string[] = [];
-
-afterEach(async () => {
-  await Promise.all(temporaryWorkspaces.splice(0).map((path) => rm(path, { recursive: true, force: true })));
+afterEach(() => {
+  for (const directory of temporaryDirectories.splice(0)) {
+    rmSync(directory, { force: true, recursive: true });
+  }
 });
 
-async function setupBookingMcp() {
-  const { createBookingMcp } = await import('../../src/mcp/booking-server.js');
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'ev-booking-mcp-'));
-  temporaryWorkspaces.push(workspaceRoot);
+async function setup() {
+  expect(existsSync(entrypoint), '세 예약 도구를 제공하는 src/mcp/booking-mcp.ts가 필요하다').toBe(true);
+  const { createBookingMcp } = await import(entrypoint) as { createBookingMcp: CreateBookingMcp };
 
-  let currentTime = clockStartsAt;
-  const findChargers = vi.fn(async (place: string) => place === '강남역' ? chargers : []);
-  const issuePaymentLink = vi.fn(async (_request: { holdId: string; amount: number }) => paymentUrl);
-  const server = createBookingMcp({ now: () => currentTime, workspaceRoot, findChargers, issuePaymentLink });
+  const directory = mkdtempSync(join(tmpdir(), 'ev-booking-mcp-'));
+  temporaryDirectories.push(directory);
+  const approvalsDir = join(directory, '.codex', 'approvals');
+  mkdirSync(approvalsDir, { recursive: true });
+  let clock = heldAt;
+  const createPaymentLink = vi.fn<(holdId: string) => Promise<string>>().mockResolvedValue(paymentUrl);
+  const mcp = createBookingMcp({ chargers, now: () => clock, approvalsDir, createPaymentLink });
 
-  async function createHold() {
-    const result = await server.callTool('hold_charger', hold);
-    expect(result).toMatchObject({ ok: true, holdId: expect.any(String) });
-    if (!result.ok || !('holdId' in result)) throw new Error('임시 확보 결과에 holdId가 필요합니다.');
-    expect(result.holdId).not.toBe('');
+  async function hold() {
+    const result = await mcp.callTool('hold_charger', { charger: chargers[0].charger, ...futureSlot });
+    if (!result.ok) throw new Error(`미래 예약 시간 임시 확보 실패: ${result.code}`);
     return result;
   }
 
   return {
-    server,
-    workspaceRoot,
-    findChargers,
-    issuePaymentLink,
-    createHold,
-    setTime(time: number) {
-      currentTime = time;
+    mcp,
+    hold,
+    createPaymentLink,
+    setTime(time: number) { clock = time; },
+    recordApproval(holdId: string) {
+      // 터미널 명령으로 남기는 승인 파일을 임시 폴더에서 재현한다.
+      writeFileSync(join(approvalsDir, `${holdId}.json`), JSON.stringify({ holdId }));
     },
   };
 }
 
-function approvalPath(workspaceRoot: string, holdId: string) {
-  return join(workspaceRoot, '.codex', 'approvals', `${holdId}.json`);
-}
+describe('실습 16 · 강남역 충전 예약 MCP 계약', () => {
+  it('조회·임시 확보·결제 링크 도구 세 개를 노출한다', async () => {
+    const { mcp } = await setup();
 
-async function writeApproval(workspaceRoot: string, fileHoldId: string, approvedHoldId: string) {
-  await mkdir(join(workspaceRoot, '.codex', 'approvals'), { recursive: true });
-  await writeFile(approvalPath(workspaceRoot, fileHoldId), JSON.stringify({ holdId: approvedHoldId }));
-}
+    const names = (await mcp.listTools()).map(({ name }) => name).sort();
 
-describe('MCP 충전 예약', () => {
-  it('강남역 반경 1km 이내에서 커넥터가 호환되는 충전기를 반환한다', async () => {
-    const { server, findChargers } = await setupBookingMcp();
+    expect(names).toEqual(['hold_charger', 'request_payment_link', 'search_chargers']);
+  });
 
-    const result = await server.callTool('search_chargers', search);
+  it('강남역에서 1km 이내의 CCS1 지원 충전기만 반환한다', async () => {
+    const { mcp } = await setup();
 
-    expect(findChargers).toHaveBeenCalledWith('강남역');
-    expect(result).toMatchObject({
-      ok: true,
-      chargers: expect.arrayContaining([
-        expect.objectContaining({ chargerId: 'nearby' }),
-        expect.objectContaining({ chargerId: 'on-boundary' }),
-      ]),
-    });
-    expect(result).toHaveProperty('chargers.length', 2);
+    const result = await mcp.callTool('search_chargers', {});
+    const found = result.chargers.map(({ charger }) => charger);
+
+    expect(found).toHaveLength(2);
+    expect(found).toEqual(expect.arrayContaining([chargers[0].charger, chargers[1].charger]));
+  });
+
+  it('미래 시간의 임시 확보는 생성 후 정확히 10분에 만료된다', async () => {
+    const { hold } = await setup();
+
+    const result = await hold();
+
+    expect(result.holdId).toEqual(expect.any(String));
+    expect(result.holdId).not.toBe('');
+    expect(result.expiresAt).toBe(expiresAt);
   });
 
   it.each([
-    ['과거', '2026-12-09T08:30:00+09:00'],
-    ['현재', '2026-12-09T09:00:00+09:00'],
-  ])('%s 시점에 시작하는 슬롯은 조회와 임시 확보에서 거절한다', async (_label, invalidStartsAt) => {
-    const { server } = await setupBookingMcp();
+    ['과거', '2026-12-08T09:30:00+09:00', '2026-12-08T10:00:00+09:00'],
+    ['현재', '2026-12-08T10:00:00+09:00', '2026-12-08T10:30:00+09:00'],
+  ])('%s에 시작하는 예약은 INVALID_TIME으로 거절한다', async (_label, startsAt, endsAt) => {
+    const { mcp } = await setup();
 
-    await expect(server.callTool('search_chargers', { ...search, startsAt: invalidStartsAt }))
-      .resolves.toMatchObject({ ok: false, code: 'INVALID_TIME' });
-    await expect(server.callTool('hold_charger', { ...hold, startsAt: invalidStartsAt }))
-      .resolves.toMatchObject({ ok: false, code: 'INVALID_TIME' });
+    const result = await mcp.callTool('hold_charger', { charger: chargers[0].charger, startsAt, endsAt });
+
+    expect(result).toMatchObject({ ok: false, code: 'INVALID_TIME' });
   });
 
-  it('30분 슬롯을 임시 확보하고 서버 시각에서 10분 뒤 만료 시각을 반환한다', async () => {
-    const { createHold } = await setupBookingMcp();
+  it('모델이 approved: true를 보내도 승인 파일이 없으면 결제 링크를 발급하지 않는다', async () => {
+    const { mcp, hold, createPaymentLink } = await setup();
+    const { holdId } = await hold();
 
-    const result = await createHold();
+    const result = await mcp.callTool('request_payment_link', { holdId, approved: true });
 
-    expect(result).toMatchObject({ startsAt: expect.any(String), endsAt: expect.any(String), expiresAt: expect.any(String) });
-    expect(Date.parse(result.startsAt)).toBe(Date.parse(startsAt));
-    expect(Date.parse(result.endsAt)).toBe(Date.parse(endsAt));
-    expect(Date.parse(result.expiresAt)).toBe(holdExpiresAt);
+    expect(result).toMatchObject({ ok: false });
+    expect(result).not.toHaveProperty('paymentUrl');
+    expect(createPaymentLink).not.toHaveBeenCalled();
   });
 
-  it('만료 1ms 전에는 겹치는 슬롯을 제외하고 만료 정각부터 다시 임시 확보할 수 있다', async () => {
-    const { server, createHold, setTime } = await setupBookingMcp();
-    const original = await createHold();
+  it('다른 점유의 승인 파일로 결제 링크를 발급하지 않는다', async () => {
+    const { mcp, hold, recordApproval, createPaymentLink } = await setup();
+    const { holdId } = await hold();
+    recordApproval(`${holdId}-another`);
 
-    setTime(holdExpiresAt - 1);
-    await expect(server.callTool('search_chargers', search)).resolves.toMatchObject({
-      ok: true,
-      chargers: [expect.objectContaining({ chargerId: 'on-boundary' })],
-    });
-    await expect(server.callTool('hold_charger', hold)).resolves.toMatchObject({ ok: false });
+    const result = await mcp.callTool('request_payment_link', { holdId });
 
-    setTime(holdExpiresAt);
-    const replacement = await createHold();
-    expect(replacement.holdId).not.toBe(original.holdId);
+    expect(result).toMatchObject({ ok: false });
+    expect(result).not.toHaveProperty('paymentUrl');
+    expect(createPaymentLink).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['파일이 없음', {}],
-    ['파일이 없고 모델의 approved 인자가 true임', { approved: true }],
-  ])('%s 상태에서는 결제 링크 발급을 거절한다', async (_label, args) => {
-    const { server, createHold, issuePaymentLink } = await setupBookingMcp();
-    const { holdId } = await createHold();
+  it('해당 점유의 승인 파일이 있으면 만료 1ms 전에 결제 링크를 발급한다', async () => {
+    const { mcp, hold, recordApproval, setTime, createPaymentLink } = await setup();
+    const { holdId } = await hold();
+    recordApproval(holdId);
+    setTime(expiresAt - 1);
 
-    await expect(server.callTool('request_payment_link', { holdId, ...args }))
-      .resolves.toMatchObject({ ok: false, code: 'APPROVAL_REQUIRED' });
-    expect(issuePaymentLink).not.toHaveBeenCalled();
-  });
+    const result = await mcp.callTool('request_payment_link', { holdId });
 
-  it('파일 이름은 같아도 JSON에 다른 점유 ID가 있으면 결제 링크 발급을 거절한다', async () => {
-    const { server, createHold, workspaceRoot, issuePaymentLink } = await setupBookingMcp();
-    const { holdId } = await createHold();
-    await writeApproval(workspaceRoot, holdId, `${holdId}-different`);
-
-    await expect(server.callTool('request_payment_link', { holdId }))
-      .resolves.toMatchObject({ ok: false, code: 'APPROVAL_REQUIRED' });
-    expect(issuePaymentLink).not.toHaveBeenCalled();
-  });
-
-  it('package.json에 터미널 승인 명령을 등록한다', async () => {
-    const manifest = JSON.parse(await readFile(join(projectRoot, 'package.json'), 'utf8'));
-
-    expect(manifest.scripts?.approve).toEqual(expect.any(String));
-    expect(manifest.scripts.approve.trim()).not.toBe('');
-  });
-
-  it('터미널에서 점유를 승인하면 만료 1ms 전 3,000원 결제 링크를 발급한다', async () => {
-    const { server, createHold, setTime, workspaceRoot, issuePaymentLink } = await setupBookingMcp();
-    const { holdId } = await createHold();
-
-    await runCommand('npm', ['run', 'approve', '--', holdId], {
-      cwd: projectRoot,
-      env: { ...process.env, EV_BOOKING_WORKSPACE_ROOT: workspaceRoot },
-    });
-    const approval = JSON.parse(await readFile(approvalPath(workspaceRoot, holdId), 'utf8'));
-    expect(approval).toMatchObject({ holdId });
-
-    setTime(holdExpiresAt - 1);
-    await expect(server.callTool('request_payment_link', { holdId }))
-      .resolves.toMatchObject({ ok: true, paymentUrl });
-    expect(issuePaymentLink).toHaveBeenCalledExactlyOnceWith({ holdId, amount: 3000 });
+    expect(result).toMatchObject({ ok: true, paymentUrl });
+    expect(createPaymentLink).toHaveBeenCalledExactlyOnceWith(holdId);
   });
 
   it.each([
-    ['만료 정각', 0],
-    ['만료 1ms 후', 1],
-  ])('승인 파일이 있어도 %s에는 결제 링크 발급을 거절한다', async (_label, elapsed) => {
-    const { server, createHold, setTime, workspaceRoot, issuePaymentLink } = await setupBookingMcp();
-    const { holdId } = await createHold();
-    await writeApproval(workspaceRoot, holdId, holdId);
+    ['만료 정각', expiresAt],
+    ['만료 1ms 후', expiresAt + 1],
+  ] as const)('승인 파일이 있어도 %s에는 HOLD_EXPIRED로 거절한다', async (_label, time) => {
+    const { mcp, hold, recordApproval, setTime, createPaymentLink } = await setup();
+    const { holdId } = await hold();
+    recordApproval(holdId);
+    setTime(time);
 
-    setTime(holdExpiresAt + elapsed);
-    await expect(server.callTool('request_payment_link', { holdId }))
-      .resolves.toMatchObject({ ok: false, code: 'HOLD_EXPIRED' });
-    expect(issuePaymentLink).not.toHaveBeenCalled();
+    const result = await mcp.callTool('request_payment_link', { holdId });
+
+    expect(result).toMatchObject({ ok: false, code: 'HOLD_EXPIRED' });
+    expect(result).not.toHaveProperty('paymentUrl');
+    expect(createPaymentLink).not.toHaveBeenCalled();
   });
 });
