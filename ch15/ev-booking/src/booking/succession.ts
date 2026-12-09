@@ -20,10 +20,13 @@ type ApprovalResult = Readonly<
   | { status: 'refunded'; refundAmount: number }
   | { status: 'rejected' }
 >;
+type RecordedApproval = { slot: Slot; driverId: string; result: ApprovalResult };
 
 const DEPOSIT = 3000;
 const OFFER_DURATION_MS = 10 * 60 * 1000;
 const MIN_REMAINING_MS = 30 * 60 * 1000;
+// Slot services in the same simulation share its clock and payment history.
+const approvalsByClock = new WeakMap<() => number, Map<string, RecordedApproval>>();
 
 export function registerWaitlist({ slot, waitlist, request }: {
   slot: Slot;
@@ -58,7 +61,8 @@ export function createSuccessionService({ slot, waitlist, now, hasActiveBooking 
 }) {
   const originalSlot = { ...slot };
   const queue = [...waitlist];
-  const approvals = new Map<string, { driverId: string; result: ApprovalResult }>();
+  const approvals = approvalsByClock.get(now) ?? new Map<string, RecordedApproval>();
+  approvalsByClock.set(now, approvals);
   let offer: Offer | undefined;
   let booking: ConfirmedBooking | CheckedInBooking | undefined;
 
@@ -100,7 +104,9 @@ export function createSuccessionService({ slot, waitlist, now, hasActiveBooking 
       }
       const previous = approvals.get(paymentKey);
       if (previous) {
-        return previous.driverId === driverId ? previous.result : { status: 'rejected' };
+        return previous.slot === originalSlot && previous.driverId === driverId
+          ? previous.result
+          : { status: 'rejected' };
       }
 
       const approvedAt = now();
@@ -120,7 +126,7 @@ export function createSuccessionService({ slot, waitlist, now, hasActiveBooking 
       } else {
         result = { status: 'refunded', refundAmount: amount };
       }
-      approvals.set(paymentKey, { driverId, result });
+      approvals.set(paymentKey, { slot: originalSlot, driverId, result });
       return result;
     },
 
