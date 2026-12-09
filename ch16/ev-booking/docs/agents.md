@@ -88,3 +88,10 @@ AGENTS.md와 작업 ID, 확인 기준, 승인된 테스트, 구현 변경분, �
 발견 사항과 실행 근거가 없는 검증 항목을 메인 Codex에 전달한다. 문제가 없으면 발견 사항 없음으로 보고한다.
 '''
 ```
+
+## MCP 예약 도구 기준 (실습 16)
+- 도구 3개: `search_chargers`, `hold_charger`, `request_payment_link`
+- 터미널 승인 명령: `npm run approve -- <holdId>`
+- 정책: 강남역 반경 1km DC콤보(CCS1) 검색, 임시 점유 10분, 과거 시각은 `INVALID_TIME` 거절, 만료 정각부터 `HOLD_EXPIRED` 거절
+- 결제 링크 발급: 모델 입력값(`approved: true` 등)이 아니라 사람이 터미널에서 만든 `.codex/approvals/<holdId>.json` 승인 파일이 있고 점유가 만료 전일 때만 발급
+- 계획 문서: `docs/mcp-booking-plan.md`, 테스트 파일: `tests/mcp/booking-mcp.test.ts` (구현 전 `src/` 미변경)
