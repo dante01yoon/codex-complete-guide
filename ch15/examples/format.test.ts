@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatWon } from '../../src/rules/format.js';
+import { formatWon } from '../../src/booking/format.js';
 
 describe('금액 표시', () => {
   it('3,000원처럼 천 단위 쉼표와 원을 붙인다', () => {
