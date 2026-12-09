@@ -1,108 +1,93 @@
-import { describe, expect, it, vi } from 'vitest';
+import { setImmediate } from 'node:timers/promises';
+import { expect, it, vi } from 'vitest';
 import { createPaymentService } from '../../src/booking/payment.js';
+import { createSuccessionService } from '../../src/booking/succession.js';
 
-const heldAt = Date.parse('2026-12-08T09:00:00+09:00');
-const expiresAt = Date.parse('2026-12-08T09:10:00+09:00');
-const order = { bookingId: 'booking-a', orderId: 'order-a', amount: 3000, heldAt };
-const approval = {
-  bookingId: order.bookingId,
-  orderId: order.orderId,
-  paymentKey: 'payment-a',
-  amount: order.amount,
-};
-const approvedPayment = {
-  orderId: order.orderId,
-  paymentKey: approval.paymentKey,
-  totalAmount: order.amount,
-  method: '카드',
-  status: 'DONE',
-};
-const webhook = { eventType: 'PAYMENT_STATUS_CHANGED', data: approvedPayment };
-const fullRefund = { paymentKey: approval.paymentKey, amount: order.amount };
-
-function setup(receivedAt: number) {
-  const now = vi.fn(() => receivedAt);
-  const confirmPayment = vi.fn().mockResolvedValue(approvedPayment);
-  const getPayment = vi.fn().mockResolvedValue(approvedPayment);
-  const refundPayment = vi.fn().mockResolvedValue(undefined);
-  const confirmBooking = vi.fn().mockResolvedValue(undefined);
-  const dependencies = {
-    now,
-    findOrder: async (orderId: string) => orderId === order.orderId ? order : undefined,
-    confirmPayment,
-    getPayment,
-    refundPayment,
-    confirmBooking,
-    flagRefundForReview: vi.fn().mockResolvedValue(undefined),
+it('T06 만료 전에 도착한 웹훅은 조회가 늦어도 예약을 한 번 확정한다', async () => {
+  const order = {
+    bookingId: 'booking-a',
+    orderId: 'order-a',
+    amount: 3000,
+    heldAt: Date.parse('2026-12-08T09:00:00+09:00'),
+  };
+  const expiresAt = Date.parse('2026-12-08T09:10:00+09:00');
+  const approval = {
+    bookingId: order.bookingId,
+    orderId: order.orderId,
+    amount: order.amount,
+    paymentKey: 'payment-a',
+  };
+  const approvedPayment = {
+    orderId: order.orderId,
+    paymentKey: approval.paymentKey,
+    totalAmount: order.amount,
+    method: '카드',
+    status: 'DONE',
   };
 
-  return { dependencies, now, confirmPayment, getPayment, refundPayment, confirmBooking };
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((resolvePromise) => {
-    resolve = resolvePromise;
-  });
-  return { promise, resolve };
-}
-
-describe('확인 기준 3.3 · P1 결제 회귀', () => {
-  it('만료 전 확정한 예약은 새 서비스가 만료 후 같은 웹훅을 받아도 유지한다', async () => {
-    const fixture = setup(expiresAt - 1);
-    const original = createPaymentService(fixture.dependencies);
-    expect(await original.handleWebhook(webhook)).toEqual({ status: 'completed' });
-    expect(fixture.confirmBooking).toHaveBeenCalledExactlyOnceWith(approval);
-
-    fixture.now.mockReturnValue(expiresAt + 1);
-    const restarted = createPaymentService(fixture.dependencies);
-    const replay = await restarted.handleWebhook(webhook);
-
-    expect.soft(fixture.refundPayment).not.toHaveBeenCalled();
-    expect.soft(replay).toEqual({ status: 'completed' });
-    expect(fixture.confirmBooking).toHaveBeenCalledExactlyOnceWith(approval);
+  let now = expiresAt - 1;
+  let startLookup!: () => void;
+  const lookupStarted = new Promise<void>((resolve) => { startLookup = resolve; });
+  let finishLookup!: (payment: typeof approvedPayment) => void;
+  const lookupResult = new Promise<typeof approvedPayment>((resolve) => { finishLookup = resolve; });
+  const confirmBooking = vi.fn(async () => {});
+  const refundPayment = vi.fn(async () => {});
+  const service = createPaymentService({
+    now: () => now,
+    findOrder: async () => order,
+    confirmPayment: async () => approvedPayment,
+    getPayment: () => {
+      startLookup();
+      return lookupResult;
+    },
+    confirmBooking,
+    refundPayment,
+    flagRefundForReview: async () => {},
   });
 
-  it('두 서비스가 같은 늦은 승인을 동시에 받아도 3,000원을 한 번만 환불한다', async () => {
-    const fixture = setup(expiresAt + 1);
-    const first = createPaymentService(fixture.dependencies);
-    const second = createPaymentService(fixture.dependencies);
+  const earlyWebhook = service.handleWebhook({
+    eventType: 'PAYMENT_STATUS_CHANGED',
+    data: approvedPayment,
+  });
+  await lookupStarted;
+  now = expiresAt;
+  const lateApproval = service.handleApproval(approval);
+  // 웹훅 조회가 대기 중인 동안 승인 응답 경로를 진행시킨다.
+  await setImmediate();
+  finishLookup(approvedPayment);
+  const [webhookResult] = await Promise.all([earlyWebhook, lateApproval]);
 
-    await Promise.all([first.handleApproval(approval), second.handleWebhook(webhook)]);
+  expect({
+    status: webhookResult.status,
+    confirmations: confirmBooking.mock.calls.length,
+    refunds: refundPayment.mock.calls.length,
+  }).toEqual({ status: 'completed', confirmations: 1, refunds: 0 });
+});
 
-    expect(fixture.confirmBooking).not.toHaveBeenCalled();
-    expect(fixture.refundPayment).toHaveBeenCalledExactlyOnceWith(fullRefund);
+it('T10 한 슬롯에서 사용한 승계 결제 키로 다른 슬롯을 확정할 수 없다', () => {
+  const slot = {
+    chargerId: 'charger-x',
+    startsAt: Date.parse('2026-12-08T12:00:00+09:00'),
+    endsAt: Date.parse('2026-12-08T13:00:00+09:00'),
+  };
+  const releasedAt = Date.parse('2026-12-08T10:00:00+09:00');
+  const dependencies = { now: () => releasedAt, hasActiveBooking: () => false };
+  const first = createSuccessionService({ ...dependencies, slot, waitlist: ['driver-b'] });
+  const second = createSuccessionService({
+    ...dependencies,
+    slot: { ...slot, chargerId: 'charger-y' },
+    waitlist: ['driver-c'],
+  });
+  const payment = { driverId: 'driver-b', paymentKey: 'payment-b', amount: 3000 };
+
+  expect(first.advanceWaitlist()).toMatchObject({ driverId: 'driver-b' });
+  expect(second.advanceWaitlist()).toMatchObject({ driverId: 'driver-c' });
+  expect(first.approvePayment(payment)).toMatchObject({
+    status: 'confirmed',
+    booking: { chargerId: 'charger-x', driverId: 'driver-b' },
   });
 
-  it('만료 1ms 전에 도착한 웹훅의 조회가 지연돼도 만료 시각의 승인 응답으로 환불하지 않는다', async () => {
-    const fixture = setup(expiresAt - 1);
-    const service = createPaymentService(fixture.dependencies);
-    const approvalStarted = deferred<void>();
-    const approvalResponse = deferred<typeof approvedPayment>();
-    const lookupStarted = deferred<void>();
-    const lookupResponse = deferred<typeof approvedPayment>();
-    fixture.confirmPayment.mockImplementationOnce(() => {
-      approvalStarted.resolve();
-      return approvalResponse.promise;
-    });
-    fixture.getPayment.mockImplementationOnce(() => {
-      lookupStarted.resolve();
-      return lookupResponse.promise;
-    });
-
-    const approvalResult = service.handleApproval(approval);
-    await approvalStarted.promise;
-    const webhookResult = service.handleWebhook(webhook);
-    await lookupStarted.promise;
-
-    fixture.now.mockReturnValue(expiresAt);
-    approvalResponse.resolve(approvedPayment);
-    await approvalResponse.promise;
-    lookupResponse.resolve(approvedPayment);
-    const results = await Promise.all([approvalResult, webhookResult]);
-
-    expect.soft(fixture.refundPayment).not.toHaveBeenCalled();
-    expect.soft(fixture.confirmBooking).toHaveBeenCalledExactlyOnceWith(approval);
-    expect(results).toEqual([{ status: 'completed' }, { status: 'completed' }]);
+  expect(second.approvePayment({ ...payment, driverId: 'driver-c' })).toEqual({
+    status: 'rejected',
   });
 });

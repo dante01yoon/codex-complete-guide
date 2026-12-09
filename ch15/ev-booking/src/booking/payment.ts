@@ -50,23 +50,16 @@ type PendingWebhook = {
   result: Promise<PaymentResult>;
 };
 
-type PaymentState = {
-  processedPayments: Map<string, { orderId: string; result: Promise<PaymentResult> }>;
-  pendingWebhooks: Map<string, Set<PendingWebhook>>;
-};
-
 const DEPOSIT = 3000;
 const HOLD_DURATION_MS = 10 * 60 * 1000;
 const MAX_REFUND_ATTEMPTS = 4;
-const paymentStates = new WeakMap<PaymentDependencies, PaymentState>();
 
 export function createPaymentService(dependencies: PaymentDependencies) {
-  const state: PaymentState = paymentStates.get(dependencies) ?? {
-    processedPayments: new Map(),
-    pendingWebhooks: new Map(),
-  };
-  paymentStates.set(dependencies, state);
-  const { processedPayments, pendingWebhooks } = state;
+  const processedPayments = new Map<string, {
+    orderId: string;
+    result: Promise<PaymentResult>;
+  }>();
+  const pendingWebhooks = new Map<string, Set<PendingWebhook>>();
 
   async function refund(request: ApprovalRequest): Promise<PaymentResult> {
     const { paymentKey, amount } = request;
@@ -115,19 +108,18 @@ export function createPaymentService(dependencies: PaymentDependencies) {
     const { bookingId, orderId, amount, heldAt } = order;
     const expiresAt = heldAt + HOLD_DURATION_MS;
     if (receivedAt >= expiresAt && !processedPayments.has(paymentKey)) {
-      const pending = pendingWebhooks.get(paymentKey);
-      if (pending) {
-        // Let timely webhooks verify the payment before a late result can refund it.
-        const timelyResults = [...pending]
-          .filter((webhook) => webhook.orderId === orderId && webhook.receivedAt < expiresAt)
-          .map((webhook) => webhook.result);
-        await Promise.allSettled(timelyResults);
+      // Resolve earlier webhook lookups before a late result can commit a refund.
+      const earlierWebhooks = [...(pendingWebhooks.get(paymentKey) ?? [])].filter(
+        (webhook) => webhook.orderId === orderId && webhook.receivedAt < expiresAt,
+      );
+      if (earlierWebhooks.length > 0) {
+        await Promise.allSettled(earlierWebhooks.map((webhook) => webhook.result));
       }
     }
 
     const existing = processedPayments.get(paymentKey);
     if (existing) {
-      return existing.orderId === orderId ? existing.result : { status: 'rejected' };
+      return existing.orderId === order.orderId ? existing.result : { status: 'rejected' };
     }
 
     // Publish the shared result before starting any reservation or refund side effects.
@@ -138,14 +130,10 @@ export function createPaymentService(dependencies: PaymentDependencies) {
     return result;
   }
 
-  async function processWebhook(
-    orderId: string,
-    paymentKey: string,
-    receivedAt: number,
-  ): Promise<PaymentResult> {
+  async function processWebhook(orderId: string, paymentKey: string, receivedAt: number) {
     const order = await dependencies.findOrder(orderId);
     if (!order || order.orderId !== orderId || order.amount !== DEPOSIT) {
-      return { status: 'rejected' };
+      return { status: 'rejected' } as const;
     }
 
     const payment = await dependencies.getPayment(paymentKey);
@@ -178,13 +166,12 @@ export function createPaymentService(dependencies: PaymentDependencies) {
       const receivedAt = dependencies.now();
       const { orderId, paymentKey } = data;
       const pending = pendingWebhooks.get(paymentKey) ?? new Set<PendingWebhook>();
-      const result = processWebhook(orderId, paymentKey, receivedAt);
-      const webhook = { orderId, receivedAt, result };
+      const webhook = { orderId, receivedAt, result: processWebhook(orderId, paymentKey, receivedAt) };
       pending.add(webhook);
       pendingWebhooks.set(paymentKey, pending);
 
       try {
-        return await result;
+        return await webhook.result;
       } finally {
         pending.delete(webhook);
         if (pending.size === 0) {
