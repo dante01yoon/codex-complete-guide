@@ -9,7 +9,8 @@
 - `harness-on/` — `ev-booking/`에 06단계 하네스 확인 화면(`demo/`)을 추가하고 단위 테스트 33개 + 데모 통합 테스트 2개를 통과시킨 상태입니다.
 - `harness-off/` — `harness-on/`에서 `.codex/`, `AGENTS.md`, `.specify/`, `docs/harness.md`를 제거한 대조군입니다.
 - `harness-feature/` — `harness-on/` 위에서 08(화면 확인 도구 `npm run ui:check`)·09(맞춤 린트 `npm run lint`)·10(‘내 예약’ 화면과 모의 취소 확인 창)을 모두 마친 상태입니다.
-- `setup-harness-demo.sh` — `harness-on/`과 `harness-off/`를 `~/harness-demo/` 아래로 복사하고 각각 독립된 git 저장소로 준비하는 스크립트입니다.
+- `setup-harness-demo.sh` — `harness-on/`과 `harness-off/`를 `~/harness-demo/` 아래로 복사하고 각각 독립된 git 저장소로 준비하는 스크립트입니다. 본문 06·07에서 확인 화면을 직접 만들 수 있도록 기본으로는 `demo/`를 빼고 복사합니다. 완성된 확인 화면을 바로 쓰려면 `bash ch14/setup-harness-demo.sh --with-demo`로 실행하고 07부터 진행하세요. 두 확인 화면을 나란히 띄울 때는 두 번째를 `PORT=4175 node demo/server.mjs`처럼 다른 포트로 실행합니다.
+- `ev-booking/.codex/README.md` — 훅 스크립트(`harness.mjs`)에 입력을 직접 넣어 시험하는 명령입니다.
 - `prompts.md` — 본문 `[실습 14]`에서 실제로 보낸 `[나]` 프롬프트 목록입니다.
 
 ## 테스트 작성 스위치(`.codex/TEST_WRITING`)

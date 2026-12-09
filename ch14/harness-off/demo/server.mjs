@@ -162,7 +162,8 @@ export function createDemoServer({ projectRoot = defaultProjectRoot } = {}) {
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const projectRoot = process.argv[2] ? resolve(process.argv[2]) : defaultProjectRoot;
   const host = '127.0.0.1';
-  createDemoServer({ projectRoot }).listen(DEFAULT_PORT, host, () => {
-    console.log(`하네스 확인 화면 http://${host}:${DEFAULT_PORT}`);
+  const port = Number(process.env.PORT) || DEFAULT_PORT;
+  createDemoServer({ projectRoot }).listen(port, host, () => {
+    console.log(`하네스 확인 화면 http://${host}:${port}`);
   });
 }
