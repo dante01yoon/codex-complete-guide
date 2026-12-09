@@ -15,7 +15,7 @@
 ## 테스트 작성 스위치(`.codex/TEST_WRITING`)
 
 - **스위치 켬(기준 쓰기)**: `touch .codex/TEST_WRITING` — `tests/` 파일 작성·수정을 허용합니다.
-- **스위치 끔(기준 잠그고 구현)**: `rm -f .codex/TEST_WRITING` — 테스트 확인·커밋 후 스위치를 끄면 `PreToolUse` 훅이 `tests/` 수정 호출을 거부합니다.
+- **스위치 끔(기준 잠그고 구현)**: `rm -f .codex/TEST_WRITING` — 테스트 확인 후 스위치를 끄고 커밋하면 `PreToolUse` 훅이 `tests/` 수정 호출을 거부합니다.
 
 ## 주의사항
 
