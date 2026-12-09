@@ -23,3 +23,35 @@ npx vitest run
 ```
 
 `ev-booking` 폴더는 11장의 `ev-map` 폴더와 같은 위치에 두세요. 이 서비스는 학습용 가상 예약 서비스입니다.
+
+## 실습 캡처 목록 (`book-assets/figures/ch13-ko/`)
+
+| 번호 | 파일명 | 내용 |
+|---|---|---|
+| 04 | `13-ko_04_tdd_agents.png` | 13.4 TDD 규칙(`AGENTS.md`) 작성 |
+| 05 | `13-ko_05_tdd_red.png` | 13.4 실패 테스트 작성(Red) |
+| 06 | `13-ko_06_tdd_commit.png` | 13.4 실패 테스트 커밋 |
+| 07 | `13-ko_07_tdd_goal.png` | 13.4 목표 모드 구현(Green) |
+| 08 | `13-ko_08_tdd_verify.png` | 13.4 테스트 원본·통과 확인 |
+| 09 | `13-ko_09_tdd_refactor.png` | 13.4 리팩터링(Refactor) |
+| 10 | `13-ko_10_tdd_sidebar.png` | 13.4 완료된 스레드 상태 |
+| 10b | `13-ko_10b_specify_init.png` | [실습 13] 01 스펙킷 초기화(`specify init`) |
+| 11 | `13-ko_11_speckit_constitution.png` | [실습 13] 03 프로젝트 헌법 초안 작성 |
+| 11b | `13-ko_11b_constitution_commit.png` | [실습 13] 04 헌법·기술 결정 커밋(`6e119d8`) |
+| 11c | `13-ko_11c_connector_table.png` | [실습 13] 04 `PRD.md` 차량 커넥터 대응표 |
+| 12 | `13-ko_12_speckit_spec.png` | [실습 13] 05 `spec.md` 경계 시나리오 |
+| 13 | `13-ko_13_speckit_tasks.png` | [실습 13] 06 `tasks.md` 테스트 우선 작업 목록 |
+| 14 | `13-ko_14_overlap_test.png` | [실습 13] 07 예약 겹침 실패 테스트 |
+| 15 | `13-ko_15_red_to_green.png` | [실습 13] 08 겹침 규칙 구현(Red → Green) |
+| 16 | `13-ko_16_overlap_verbose.png` | [실습 13] 08 Vitest 22개 통과 출력 |
+| 17 | `13-ko_17_refund_red.png` | [실습 13] 09 환불 경계 실패 테스트 |
+| 18 | `13-ko_18_refund_goal.png` | [실습 13] 10 환불 규칙 목표 모드 구현 |
+| 19 | `13-ko_19_vitest_ui_red.png` | [실습 13] 10 Vitest UI 실패(Red) 화면 |
+| 20 | `13-ko_20_vitest_ui_green.png` | [실습 13] 10 Vitest UI 통과(Green) 화면 |
+| 21 | `13-ko_21_refund_verbose.png` | [실습 13] 10 환불·겹침 29개 통과 출력 |
+| 22 | `13-ko_22_mutation_check.png` | [실습 13] 11 변이 점검 결과 |
+| 23 | `13-ko_23_superpowers_plugin.png` | 13.7 Superpowers 플러그인 설치 |
+| 24 | `13-ko_24_tdd_skill.png` | 13.7 `$test-driven-development` 체크인 규칙 |
+| 25 | `13-ko_25_verification_skill.png` | 13.7 `$verification-before-completion` 검증 |
+| 26 | `13-ko_26_brainstorming_q1.png` | 13.8 `$brainstorming` 첫 번째 질문 |
+| 27 | `13-ko_27_brainstorming_design.png` | 13.8 `$brainstorming` 설계 문서 완성 |
