@@ -23,3 +23,5 @@
 - **기준 쓰기**: 테스트를 작성·수정할 때만 `touch .codex/TEST_WRITING`으로 스위치를 켜고, 사람이 확인한 뒤 `rm .codex/TEST_WRITING`으로 끄고 커밋합니다.
 - **기준 잠그고 구현**: 스위치가 꺼지고 테스트가 커밋된 상태에서 `bash scripts/loop.sh "작업 설명"`을 실행합니다.
 - 카드사 인증 화면은 국내 네트워크에서만 열리는 경우가 있습니다.
+- `scripts/toss-auth-probe.mjs`는 토스가 `NOT_FOUND_PAYMENT` 또는 `NOT_FOUND_PAYMENT_SESSION`(404)을 돌려주면 키 인증이 통과한 것으로 판정합니다. 책을 쓸 때는 `NOT_FOUND_PAYMENT_SESSION`이 나왔습니다.
+- 본문 10단계에서 코덱스가 만드는 결제 시연 서버의 파일 이름은 실행마다 다를 수 있습니다(책의 실행에서는 `src/payment-demo/server.ts`). 이 저장소의 참고 구현은 `src/demo/server.mjs`이며 같은 5180 포트, 같은 결제 위젯·실패 화면 흐름을 보여 줍니다. 16장도 이 파일을 이어서 씁니다.
