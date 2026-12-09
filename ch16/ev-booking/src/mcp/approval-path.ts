@@ -1,10 +1,27 @@
-import { resolve } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-/** Safe both as a filename and as the sole argument printed in the human command. */
-export function validHoldId(value: unknown): value is string {
-  return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(value);
+const projectRoot = fileURLToPath(new URL('../../', import.meta.url));
+
+export function resolveWorkspaceRoot(workspaceRoot?: string): string {
+  return resolve(workspaceRoot ?? (process.env.EV_BOOKING_WORKSPACE_ROOT || projectRoot));
 }
-export function approvalPath(projectDirectory: string, holdId: string): string {
-  if (!validHoldId(holdId)) throw new Error('Invalid hold identifier');
-  return resolve(projectDirectory, '.codex', 'approvals', holdId);
+
+export function approvalPath(workspaceRoot: string, holdId: string): string {
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(holdId)) {
+    throw new Error('Invalid hold ID');
+  }
+
+  return join(workspaceRoot, '.codex', 'approvals', `${holdId}.json`);
+}
+
+export async function hasApproval(workspaceRoot: string, holdId: string): Promise<boolean> {
+  try {
+    const approval: unknown = JSON.parse(await readFile(approvalPath(workspaceRoot, holdId), 'utf8'));
+    return typeof approval === 'object' && approval !== null &&
+      'holdId' in approval && approval.holdId === holdId;
+  } catch {
+    return false;
+  }
 }

@@ -1,29 +1,20 @@
 # 16장 여러 에이전트의 협업을 설계하는 그래프 엔지니어링
 
-『코덱스 완벽 가이드』 16장 실습 자료입니다. 챗GPT 앱(macOS, Codex CLI 0.160.0 내장)과 GPT-6.1-Sol(medium)로 진행했고, reviewer만 GPT-6-Astra를 썼습니다. 작성 기준일은 2026년 10월 6일입니다.
+이 폴더는 15장 결과물(`src/booking/`, `tests/booking/`, 루트 `PRD.md`·`ACCEPTANCE_CRITERIA.md`·`TASKS.md`·`OPEN_QUESTIONS.md`, `.codex/harness.mjs`, `.codex/TEST_WRITING`, 기본 테스트 93개) 위에서 `GPT-6.2-Sol(medium)`(리뷰 담당 `GPT-6.2-Astra(medium)`)으로 재실습한 결과물입니다.
 
-`ev-booking/`은 3부를 모두 마친 충전소 예약 서비스입니다(테스트 171개).
+## 주요 구성
+- `.codex/agents/{planner,test_writer,implementer,reviewer}.toml`: 필수 필드(`name`, `description`, `developer_instructions`)와 모델 지정(`reviewer`만 `gpt-6.2-astra` `medium`, `sandbox_mode` 미사용)
+- `.codex/harness.mjs`: 14장 테스트 보호 + 16장 `.codex/approvals` 쓰기 및 `npm run approve` 실행 거부 추가
+- `.codex/config.toml`: `ev_booking` MCP 서버 등록 예시(`/내경로/...` 플레이스홀더 사용, `request_payment_link`에 `approval_mode = "prompt"`)
+- `docs/agents.md`, `docs/mcp-booking-plan.md`, `docs/handoff-log.md`: 협업 그래프·계획·실측 인계 기록(9건)
+- `src/mcp/`: Node 24 내장 모듈 기반 stdio MCP 서버(`stdio.ts`), 공유 SQLite 점유 저장소(`hold-store.ts`), `dashboard.json` 어댑터(`seoul-chargers.ts`), 터미널 승인 CLI(`approve.ts`)
+- `src/demo/server.mjs`: `/payment/<holdId>` 결제 시연 서버 연동(포트 5180)
+- `demo/graph-view/server.mjs`: 에이전트 그래프·인계 기록 화면(포트 5186)
 
-| 파일 | 내용 |
-|---|---|
-| `ev-booking/.codex/agents/` | planner, tester, implementer, reviewer 커스텀 에이전트 |
-| `ev-booking/docs/agents.md` | 네 에이전트의 그래프와 인계 내용 |
-| `ev-booking/src/mcp/` | 자연어 예약용 MCP 서버(search_chargers, hold_slot, request_payment)와 사람 승인 명령 |
-| `ev-booking/.codex/config.toml` | booking MCP 서버 등록, request_payment 도구별 승인(approval_mode = "prompt") |
-| `prompts.md` | 16장에서 보낸 요청과 명령 |
-
-## 사용 방법
-
+## 테스트 실행
 ```sh
-cd ev-booking
-npm ci
-npx vitest run
+cd ch16/ev-booking
+npm install
+npm run test      # 9 Test Files, 112 passed (93 + MCP·연동 19)
+npm run typecheck # tsc --noEmit PASS
 ```
-
-- `.codex/config.toml`의 `cwd`는 내 컴퓨터의 ev-booking 경로로 바꾸세요.
-- 결제 링크가 필요하면 터미널에서 `npm run approve -- <holdId>`를 직접 실행합니다. 이 승인은 코덱스가 대신할 수 없도록 `.codex/guard.sh`가 막습니다.
-- 결제 링크는 시연용 로컬 주소이며 실제 결제는 일어나지 않습니다.
-
-## 결제 링크와 결제 화면 연결(09~10단계)
-
-`request_payment`가 만든 링크는 `npm run demo:checkout`으로 띄운 결제 시연 서버(`127.0.0.1:5180`)에서 열립니다. MCP 서버는 점유와 주문번호를 임시 폴더의 공유 파일에 남기고, 결제 서버는 그 파일과 `.codex/approvals`의 사람 승인을 읽어 승인된 유효 주문에만 결제 위젯을 띄웁니다. 테스트는 179개입니다.

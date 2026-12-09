@@ -67,14 +67,14 @@ function preToolUse(event) {
   if (liveKey.test(JSON.stringify(input))) return deny(liveKeyMessage);
 
   const cwd = input.workdir ?? input.cwd ?? event.cwd ?? root;
-  const command = input.command;
+  const command = input.command ?? input.cmd;
   if (typeof command === 'string') {
     const touchesApproval = event.tool_name === 'apply_patch'
       ? Array.from(command.matchAll(/^\*\*\* (?:Add File|Delete File|Update File|Move to): (.+)$/gm), ([, p]) => p.trim()).some((p) => isApprovalPath(p, cwd))
-      : event.tool_name === 'Bash'
+      : (event.tool_name === 'Bash' || event.tool_name === 'exec_command')
         && (isApprovalPath('.', cwd) || command.replace(/['"]/g, '').split(/[\s;|&()<>,=]+/).some((p) => isApprovalPath(p, cwd)))
         && !isReadOnlyShell(command);
-    const runsApproveCli = event.tool_name === 'Bash'
+    const runsApproveCli = (event.tool_name === 'Bash' || event.tool_name === 'exec_command')
       && /\b(?:npm\s+run\s+approve|src\/mcp\/approve\.ts)\b/.test(command)
       && !isReadOnlyShell(command);
     if (touchesApproval || runsApproveCli) return deny(approvalMessage);
@@ -86,7 +86,7 @@ function preToolUse(event) {
   if (event.tool_name === 'apply_patch' && patchTouchesProtectedPath(command, cwd)) {
     return deny(testWritingMessage);
   }
-  if (event.tool_name === 'Bash'
+  if ((event.tool_name === 'Bash' || event.tool_name === 'exec_command')
       && (isProtectedPath('.', cwd) || shellMentionsProtectedPath(command, cwd))
       && !isReadOnlyShell(command)) {
     return deny(testWritingMessage);

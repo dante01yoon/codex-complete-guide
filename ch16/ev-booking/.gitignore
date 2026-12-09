@@ -1,14 +1,5 @@
 node_modules/
-dist/
-build/
-coverage/
-.vitest/
-*.log
-.env*
-.DS_Store
-Thumbs.db
-*.tmp
-*.swp
-.vscode/
-.idea/
+.env
 .codex/TEST_WRITING
+.codex/approvals/
+artifacts/booking/holds.sqlite*
