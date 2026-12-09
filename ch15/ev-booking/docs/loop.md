@@ -6,7 +6,7 @@
 scripts/loop.sh "T06 결제 승인과 웹훅 처리 구현"
 ```
 
-시작 검사에서는 `tests/`, `.codex/`, `AGENTS.md`, `package.json`, `tsconfig.json`의 변경을 확인한다. 라운드 0에서 `npm test`와 `npm run typecheck`를 실행한다. 실패하면 테스트 이름과 오류를 새 `codex exec -s workspace-write` 세션에 넘기고 세션 종료 직후 다시 검사한다. 두 검사가 모두 통과하면 `all_passing`과 종료 코드 0을 반환한다.
+시작 검사에서는 `tests/`, `.codex/`, `AGENTS.md`, `package.json`, `tsconfig.json`의 변경을 확인한다(이 프로젝트에는 `vitest.config.ts`가 없어 목록에서 빠졌으며, 별도 테스트 설정 파일을 쓰는 프로젝트에서는 `vitest.config.ts`도 보호 경로에 함께 넣는다). 라운드 0에서 `npm test`와 `npm run typecheck`를 실행한다. 실패하면 테스트 이름과 오류를 새 `codex exec -s workspace-write` 세션에 넘기고 세션 종료 직후 다시 검사한다. 두 검사가 모두 통과하면 `all_passing`과 종료 코드 0을 반환한다.
 
 수정은 최대 5라운드다. 시작 검사를 포함한 전체 실행은 최대 20분이다. 같은 파일의 같은 테스트가 수정 후 세 라운드 연속 실패하면 세 번째 실패를 확인한 시점에 중단한다. 라운드 0과 테스트 파일을 불러오지 못한 오류는 개별 테스트 연속 실패에 포함하지 않는다. 실행 중에는 보호 경로의 파일 변경을 감시하고, Git 상태도 약 250ms마다 확인한다. 보호 경로 변경이나 `PreToolUse` 차단을 감지하면 진행 중인 명령을 종료한다. 기존 Stop 훅의 검사 실패는 수정이 더 필요한 상태로 기록한다.
 
