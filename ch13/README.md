@@ -38,7 +38,8 @@ npx vitest run
 | 10b | `13-ko_10b_specify_init.png` | [실습 13] 01 스펙킷 초기화(`specify init`) |
 | 11 | `13-ko_11_speckit_constitution.png` | [실습 13] 03 프로젝트 헌법 초안 작성 |
 | 11b | `13-ko_11b_constitution_commit.png` | [실습 13] 04 헌법·기술 결정 커밋(`6e119d8`) |
-| 11c | `13-ko_11c_connector_table.png` | [실습 13] 04 `PRD.md` 차량 커넥터 대응표 |
+| 11c | `13-ko_11c_connector_table.png` | [실습 13] 04 `PRD.md` 차량 커넥터 대응표(머리글~06) |
+| 11d | `13-ko_11d_connector_table_bottom.png` | [실습 13] 04 `PRD.md` 차량 커넥터 대응표(07~출처) |
 | 12 | `13-ko_12_speckit_spec.png` | [실습 13] 05 `spec.md` 경계 시나리오 |
 | 13 | `13-ko_13_speckit_tasks.png` | [실습 13] 06 `tasks.md` 테스트 우선 작업 목록 |
 | 14 | `13-ko_14_overlap_test.png` | [실습 13] 07 예약 겹침 실패 테스트 |
