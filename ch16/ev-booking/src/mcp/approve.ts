@@ -1,25 +1,27 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { defaultApprovalsDir } from './booking-mcp.ts';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { approvalFilePath, approvalsDir, hasApproval, holdIdSchema } from './approval-file.ts';
 
-const holdId = process.argv[2];
-const holdIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const [, , holdId, ...extra] = process.argv;
 
-if (process.argv.length !== 3 || !holdIdPattern.test(holdId)) {
-  console.error('사용법은 npm run approve -- <holdId>입니다. 임시 점유 도구가 반환한 ID를 입력하세요.');
+if (extra.length > 0 || !holdIdSchema.safeParse(holdId).success) {
+  console.error('사용법: npm run approve -- <holdId>');
   process.exitCode = 1;
 } else {
-  const approvalPath = join(defaultApprovalsDir, `${holdId}.json`);
-  const temporaryPath = join(defaultApprovalsDir, `.${randomUUID()}.tmp`);
   try {
-    await mkdir(defaultApprovalsDir, { recursive: true, mode: 0o700 });
-    await writeFile(temporaryPath, `${JSON.stringify({ holdId })}\\n`, { flag: 'wx', mode: 0o600 });
-    await rename(temporaryPath, approvalPath);
-    console.log(`임시 점유 ${holdId}의 결제 링크 발급을 승인했습니다.`);
+    await mkdir(approvalsDir, { recursive: true, mode: 0o700 });
+    await writeFile(approvalFilePath(approvalsDir, holdId), JSON.stringify({ holdId }) + '\n', {
+      flag: 'wx',
+      mode: 0o600,
+    });
+    console.log(`점유 ${holdId}의 승인 파일을 기록했습니다.`);
   } catch (error) {
-    await rm(temporaryPath, { force: true });
-    console.error('승인 파일을 저장할 수 없습니다.', error);
-    process.exitCode = 1;
+    const alreadyApproved = (error as NodeJS.ErrnoException).code === 'EEXIST' &&
+      await hasApproval(approvalsDir, holdId);
+    if (alreadyApproved) {
+      console.log(`점유 ${holdId}의 승인 파일이 이미 있습니다.`);
+    } else {
+      console.error(`점유 ${holdId}의 승인 파일을 기록하지 못했습니다.`);
+      process.exitCode = 1;
+    }
   }
 }

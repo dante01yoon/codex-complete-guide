@@ -6,10 +6,9 @@
     "node": "24.x"
   },
   "scripts": {
-    "mcp": "node src/mcp/server.ts",
-    "approve": "node src/mcp/approve.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "approve": "node src/mcp/approve.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.4",
@@ -18,7 +17,7 @@
     "vitest": "4.1.12"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "^2.5.0",
-    "zod": "^4.6.7"
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
   }
 }

@@ -60,19 +60,19 @@ function renderHtml(selectedSeq = '5') {
 <body>
 <div class="wrap">
   <h1>16장 에이전트 협업 그래프 · 인계 기록 화면</h1>
-  <p class="sub">docs/agents.md 전달 절차와 docs/handoff-log.md 실측 인계 ${rows.length}건을 연결해 표시합니다. 기록에 없는 항목은 ‘기록 없음’으로 남깁니다.</p>
+  <p class="sub">docs/agent-workflow.md 전달 절차와 docs/handoff-log.md 실측 인계 ${rows.length}건을 연결해 표시합니다. 기록에 없는 항목은 ‘기록 없음’으로 남깁니다.</p>
   <div class="grid">
     <div class="card">
-      <h2>전달 그래프 (docs/agents.md)</h2>
-      <div class="node">1. planner · 작업 범위·확인 기준 계획</div>
+      <h2>전달 그래프 (docs/agent-workflow.md)</h2>
+      <div class="node">1. ev_planner · 작업 범위·확인 기준 계획</div>
       <div class="arr">↓ 확인 기준·경계 조건</div>
-      <div class="node">2. test_writer · tests/ 작성 (기준 쓰기)</div>
+      <div class="node">2. ev_test_writer · tests/ 작성 (기준 쓰기)</div>
       <div class="arr">↓ 테스트 이름·기대값</div>
       <div class="node">3. 사람 관문 · 확인·스위치 끔·커밋·레드</div>
       <div class="arr">↓ 승인 커밋 + 레드 근거</div>
-      <div class="node ${isP1 ? 'hl' : ''}">4. implementer · src/ 구현 (기준 잠그고 구현)</div>
+      <div class="node ${isP1 ? 'hl' : ''}">4. ev_implementer · src/ 구현 (기준 잠그고 구현)</div>
       <div class="arr ${isP1 ? 'hl' : ''}">${isP1 ? '⇅ 강조: P1 지적 → 구현 담당 재수정 (1/2회)' : '↓ 코드 diff + 테스트·타입 결과'}</div>
-      <div class="node ${isP1 ? 'hl' : ''}">5. reviewer · GPT-6.2-Astra(medium) 읽기 검토</div>
+      <div class="node ${isP1 ? 'hl' : ''}">5. ev_reviewer · GPT-6.2-Astra(high) 읽기 검토</div>
       <div class="meta">선택된 인계: <strong>#${sel.seq} ${sel.edge}</strong> (${sel.model}, ${sel.duration})</div>
     </div>
     <div class="card">
