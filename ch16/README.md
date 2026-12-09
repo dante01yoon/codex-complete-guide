@@ -1,30 +1,26 @@
 # 16장 여러 에이전트의 협업을 설계하는 그래프 엔지니어링
 
-『코덱스 완벽 가이드』 16장 실습 자료입니다. 챗GPT 앱(macOS)과 GPT-6.1-Sol(medium)로 진행했고, 리뷰 담당만 GPT-6-Astra를 썼습니다. 작성 기준일은 2026년 10월 12일입니다.
+이 폴더는 15장 결과물(`src/booking/`, `tests/booking/`, 루트 `PRD.md`·`ACCEPTANCE_CRITERIA.md`·`TASKS.md`·`OPEN_QUESTIONS.md`, `.codex/harness.mjs`, `.codex/TEST_WRITING`, 기본 테스트 93개) 위에서 `GPT-6.2-Sol(medium)`(리뷰 담당 `GPT-6.2-Astra(medium)`)으로 재실습한 결과물입니다.
 
-`ev-booking/`은 3부를 모두 마친 충전소 예약 서비스입니다(테스트 304개).
+## 주요 구성
+- `.codex/agents/{planner,test_writer,implementer,reviewer}.toml`: 필수 필드(`name`, `description`, `developer_instructions`)와 모델 지정(`reviewer`만 `gpt-6.2-astra` `medium`, `sandbox_mode` 미사용)
+- `.codex/harness.mjs`: 14장 테스트 보호 + 16장 `.codex/approvals` 쓰기 및 `npm run approve` 실행 거부 추가
+- `.codex/config.toml`: `ev_booking` MCP 서버 등록 예시(`/내경로/...` 플레이스홀더 사용, `request_payment_link`에 `approval_mode = "prompt"`)
+- `docs/agents.md`, `docs/mcp-booking-plan.md`, `docs/handoff-log.md`: 협업 그래프·계획·실측 인계 기록(9건)
+- `src/mcp/`: Node 24 내장 모듈 기반 stdio MCP 서버(`stdio.ts`), 공유 SQLite 점유 저장소(`hold-store.ts`), `dashboard.json` 어댑터(`seoul-chargers.ts`), 터미널 승인 CLI(`approve.ts`)
+- `src/demo/server.mjs`: `/payment/<holdId>` 결제 시연 서버 연동(포트 5180)
+- `demo/graph-view/server.mjs`: 에이전트 그래프·인계 기록 화면(포트 5186)
 
-| 파일 | 내용 |
-|---|---|
-| `ev-booking/.codex/agents/` | planner, test_writer, implementer, reviewer(GPT-6-Astra, 읽기 전용) 커스텀 에이전트. 가드가 `.codex/`를 지키므로 사람이 저장 |
-| `ev-booking/docs/agents.md` | 네 에이전트의 그래프(계획 → 테스트 작성 → 사용자 확인 → 실패 확인 → 구현 → 리뷰)와 인계 내용 |
-| `ev-booking/src/mcp/`, `src/rules/mcp-*.ts` | 자연어 예약용 MCP 서버(search_chargers, hold_charger, request_payment_link). 날짜(`date`)·시작 시각(`startTime`)은 서울 시간 |
-| `ev-booking/src/cli/approve.ts` | 사람 승인 명령 `npm run approve -- <holdId>` → `.codex/approvals/<holdId>.json` |
-| `ev-booking/.codex/config.toml` | ev_booking MCP 서버 등록, request_payment_link 도구별 승인(approval_mode = "prompt") |
-| `ev-booking/.codex/guard.sh` | 14·15장 가드 + `.codex/approvals` 승인 파일 차단 문구 |
-| `ev-booking/src/demo/` | 15장 결제 시연 서버에 결제 링크(`/payment/<holdId>`) 연결. 승인 없음·점유 만료면 이유만 표시 |
-| `ev-booking/src/graph-view/` | 에이전트 작업 기록 화면(`npm run demo:agents`, 127.0.0.1:5186) |
-| `ev-booking/docs/mcp-*.md` | 계획과 검증·리뷰 기록(리뷰 P1: 원본 상태 병합 79.8초 → 10.6ms) |
-| `prompts.md` | 16장에서 보낸 요청과 명령 |
-
-## 사용 방법
-
+## 테스트 실행
 ```sh
-cd ev-booking
-npm ci
-npx vitest run
+cd ch16/ev-booking
+npm install
+npm run test      # 9 Test Files, 112 passed (93 + MCP·연동 19)
+npm run typecheck # tsc --noEmit PASS
 ```
 
-- `.codex/config.toml`의 경로(`cwd`, `EV_BOOKING_*`)는 내 컴퓨터의 ev-booking·ev-map 경로로 바꾸세요. 충전소 원본 데이터는 11장 ev-map의 `data/`를 씁니다.
-- 결제 링크가 필요하면 터미널에서 `npm run approve -- <holdId>`를 직접 실행합니다. 코덱스는 `.codex/guard.sh` 때문에 승인 파일을 만들 수 없습니다.
-- 결제 화면은 `npm run demo:payment`(127.0.0.1:5180)로 띄웁니다. `.env`에 토스페이먼츠 테스트 키가 필요하고 실제 결제는 일어나지 않습니다.
+## 그림 자산 (`book-assets/figures/ch16-ko/`, 총 11장)
+- 신규 도식 3장: `16-ko_diag01_topology_graph.png`, `16-ko_diag02_role_switch_gate.png`, `16-ko_diag03_graph_lifecycle_summary.png` (+ SVG/HTML 원본)
+- 원문 터미널 출력 4장(`ev-booking — zsh`): `16-ko_02_parallel_review.png`, `16-ko_08_review_p1_pass.png`, `16-ko_12_mcp_hold_approve.png`, `16-ko_21_all_tests_pass.png`
+- 실화면 웹 UI 캡처 4장: `16-ko_09_graph_viewer.png`, `16-ko_17_payment_page.png`, `16-ko_18_payment_expired.png`, `16-ko_19_payment_confirmed.png` (확정 후 재열기 중복 화면 통합)
+- 배치·앵커 정의: `book-assets/figures/ch16-ko/specs.py`
