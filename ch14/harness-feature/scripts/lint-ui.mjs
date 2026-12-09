@@ -1,55 +1,122 @@
-import { readFile, readdir } from 'node:fs/promises';
-import { resolve, relative, extname } from 'node:path';
-import { lintSource } from './ui-lint.mjs';
+import { readdir, readFile } from 'node:fs/promises';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
-const root = resolve(import.meta.dirname, '..');
-const extensions = new Set(['.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx', '.html', '.htm']);
-const ignored = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', 'artifacts']);
-const args = process.argv.slice(2);
-const json = args.includes('--json');
-if (args.some(arg => arg.startsWith('--') && arg !== '--json')) {
-  console.error('사용법: npm run lint -- [--json] [파일 또는 폴더 ...]');
-  process.exit(2);
-}
-const diagnostics = [];
-const files = new Set();
-async function collect(path, optional = false) {
-  let entries;
-  try { entries = await readdir(path, { withFileTypes: true }); }
-  catch (error) {
-    if (optional && error.code === 'ENOENT') return;
-    if (error.code === 'ENOTDIR') { if (extensions.has(extname(path))) files.add(path); return; }
+const root = fileURLToPath(new URL('../', import.meta.url));
+const sourceExtension = /\.(?:[cm]?[jt]s|[jt]sx)$/;
+const arithmeticOperators = new Set([
+  '+', '-', '*', '/', '%', '**', '+=', '-=', '*=', '/=', '%=', '**=',
+]);
+const arithmeticMethods = /^(?:abs|ceil|floor|max|min|pow|round|sign|sqrt|trunc)$/;
+const dateMutators = /^set(?:UTC)?(?:Date|FullYear|Hours|Milliseconds|Minutes|Month|Seconds)$|^set(?:Time|Year)$/;
+const domainWords = /\b(?:amount|charge|deposit|fee|payment|price|refund|won|krw|time|timestamp|now|deadline|duration|ms|milliseconds?|minutes?|seconds?|hours?|expires|expiry)\b|\b(?:start|starts|end|ends|cancelled|canceled|checked in|check in) at\b/;
+
+const rules = {
+  'server-clock': '브라우저 시각으로는 시연용 시계와 예약 기한이 어긋날 수 있습니다. 서버 응답의 현재 시각을 받아 사용하세요.',
+  'booking-calculation': '화면에서 금액·시각을 계산하면 서버의 예약 판정과 달라질 수 있습니다. 계산을 src/booking/booking-rules.ts로 옮기고, 화면에서는 서버가 반환한 결과를 표시하세요.',
+};
+
+async function screenFiles(directory) {
+  const entries = await readdir(directory, { withFileTypes: true }).catch((error) => {
+    if (error.code === 'ENOENT') return [];
     throw error;
-  }
-  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-    if (ignored.has(entry.name)) continue;
-    if (entry.isSymbolicLink()) throw new Error(`심볼릭 링크는 검사 범위를 숨길 수 있습니다: ${relative(root, resolve(path, entry.name))}`);
-    if (entry.isDirectory()) await collect(resolve(path, entry.name));
-    else if (extensions.has(extname(entry.name))) files.add(resolve(path, entry.name));
+  });
+  const paths = await Promise.all(entries.map((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return screenFiles(path);
+    return entry.isFile() && sourceExtension.test(entry.name) ? [path] : [];
+  }));
+  return paths.flat().sort();
+}
+
+function memberName(node) {
+  if (ts.isPropertyAccessExpression(node)) return node.name.text;
+  if (ts.isElementAccessExpression(node) && ts.isStringLiteral(node.argumentExpression)) {
+    return node.argumentExpression.text;
   }
 }
-try {
-  const targets = args.filter(arg => arg !== '--json');
-  if (targets.length) for (const target of targets) await collect(resolve(process.cwd(), target));
-  else for (const target of ['web', 'src']) await collect(resolve(root, target), true);
-  if (!files.size) throw new Error('검사할 화면/소스 파일이 없습니다. 검사 범위를 확인하세요.');
-  for (const file of [...files].sort()) {
-    const name = relative(root, file).replaceAll('\\', '/');
-    const rules = name.startsWith('src/rules/');
-    const client = !/^src\/(?:server|api)\//.test(name);
-    diagnostics.push(...lintSource(await readFile(file, 'utf8'), name, { rules, client }));
+
+function isGlobal(node, name) {
+  node = ts.skipOuterExpressions(node);
+  if (ts.isIdentifier(node)) return node.text === name;
+  if (memberName(node) !== name) return false;
+  const receiver = ts.skipOuterExpressions(node.expression);
+  return ts.isIdentifier(receiver) && ['globalThis', 'window', 'self'].includes(receiver.text);
+}
+
+function readsBrowserClock(node) {
+  if (memberName(node) === 'now' && isGlobal(node.expression, 'Date')) return true;
+  if (ts.isNewExpression(node)) {
+    return isGlobal(node.expression, 'Date') && !node.arguments?.length;
   }
-  diagnostics.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column || a.ruleId.localeCompare(b.ruleId));
-  const status = diagnostics.length ? 'FAIL' : 'PASS';
-  if (json) console.log(JSON.stringify({ status, checkedFiles: files.size, diagnostics }, null, 2));
-  else {
-    for (const item of diagnostics) console.error(`${item.file}:${item.line}:${item.column} error ${item.ruleId}\n  이유: ${item.reason}\n  수정: ${item.fix}`);
-    console.log(`${status} — ${files.size}개 파일 검사, ${diagnostics.length}개 오류`);
+  if (ts.isCallExpression(node)) return isGlobal(node.expression, 'Date');
+  if (ts.isVariableDeclaration(node) && node.initializer && ts.isObjectBindingPattern(node.name)) {
+    return isGlobal(node.initializer, 'Date') && node.name.elements.some((element) => {
+      const key = element.propertyName ?? element.name;
+      return (ts.isIdentifier(key) || ts.isStringLiteral(key)) && key.text === 'now';
+    });
   }
-  process.exitCode = diagnostics.length ? 1 : 0;
-} catch (error) {
-  const result = { status: 'BLOCKED', message: error.message };
-  if (json) console.log(JSON.stringify(result));
-  else console.error(`BLOCKED — ${result.message}`);
-  process.exitCode = 2;
+  return false;
+}
+
+function isDomainValue(node) {
+  const name = ts.isIdentifier(node) ? node.text : memberName(node);
+  if (name) {
+    const words = name.replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
+    if (domainWords.test(words)) return true;
+  }
+  if (ts.isCallExpression(node) && memberName(node.expression) === 'getTime') return true;
+  return Boolean(ts.forEachChild(node, isDomainValue));
+}
+
+function calculatesBookingValue(node, source) {
+  if (ts.isCallExpression(node) && dateMutators.test(memberName(node.expression) ?? '')) return true;
+
+  const isBinaryArithmetic = ts.isBinaryExpression(node) && arithmeticOperators.has(node.operatorToken.getText(source));
+  if (isBinaryArithmetic && node.operatorToken.kind === ts.SyntaxKind.PlusToken &&
+      [node.left, node.right].some((operand) => ts.isStringLiteralLike(ts.skipOuterExpressions(operand)))) {
+    return false;
+  }
+  const isArithmetic = isBinaryArithmetic ||
+    ((ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
+      [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(node.operator)) ||
+    (ts.isCallExpression(node) && arithmeticMethods.test(memberName(node.expression) ?? '') &&
+      isGlobal(node.expression.expression, 'Math'));
+  if (!isArithmetic) return false;
+
+  const parent = node.parent;
+  const destination = ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent) ? parent.name : undefined;
+  return isDomainValue(node) || Boolean(destination && isDomainValue(destination));
+}
+
+async function lint(path) {
+  const source = ts.createSourceFile(path, await readFile(path, 'utf8'), ts.ScriptTarget.Latest, true);
+  let violations = 0;
+  function visit(node) {
+    const rule = readsBrowserClock(node) ? 'server-clock' :
+      calculatesBookingValue(node, source) ? 'booking-calculation' : undefined;
+    if (rule) {
+      const { line, character } = source.getLineAndCharacterOfPosition(node.getStart(source));
+      const file = relative(process.cwd(), path);
+      console.error(`${file}:${line + 1}:${character + 1} [${rule}] ${rules[rule]}`);
+      violations += 1;
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  return violations;
+}
+
+const files = process.argv.length > 2
+  ? process.argv.slice(2)
+  : [join(root, 'demo/app.js'), ...await screenFiles(join(root, 'src/ui'))];
+let violations = 0;
+for (const path of files) violations += await lint(path);
+if (violations) {
+  console.error(`화면 린트 실패 · 위반 ${violations}건`);
+  process.exitCode = 1;
+} else {
+  console.log(`화면 린트 통과 · 파일 ${files.length}개`);
 }

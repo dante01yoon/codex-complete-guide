@@ -1,13 +1,10 @@
 node_modules/
-artifacts/ui/
 dist/
 build/
 coverage/
-.vitest/
 *.log
 .env*
 .DS_Store
-Thumbs.db
 *.tmp
 *.swp
 .vscode/
