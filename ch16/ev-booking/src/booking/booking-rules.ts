@@ -27,15 +27,6 @@ const FULL_REFUND_NOTICE_MS = 120 * 60 * 1000;
 const REGULAR_CHECK_IN_EARLY_MS = 10 * 60 * 1000;
 const REGULAR_CHECK_IN_LATE_MS = 15 * 60 * 1000;
 
-export function isValidBookingWindow(
-  { startsAt, endsAt }: Pick<BookingSlot, 'startsAt' | 'endsAt'>,
-  now: number,
-): boolean {
-  // KST is UTC+09:00, so its half-hour boundaries align with UTC's.
-  return startsAt > now && startsAt <= now + MAX_ADVANCE_MS &&
-    startsAt % HALF_HOUR_MS === 0 && BOOKING_LENGTHS_MS.includes(endsAt - startsAt);
-}
-
 export function isBookingTimeAvailable({
   request,
   confirmedBookings,
@@ -43,7 +34,11 @@ export function isBookingTimeAvailable({
 }: BookingTimeQuery): boolean {
   const { charger, startsAt, endsAt } = request;
 
-  if (!isValidBookingWindow(request, now)) {
+  // KST is UTC+09:00, so its half-hour boundaries align with UTC's.
+  const validStart = startsAt > now && startsAt <= now + MAX_ADVANCE_MS &&
+    startsAt % HALF_HOUR_MS === 0;
+
+  if (!validStart || !BOOKING_LENGTHS_MS.includes(endsAt - startsAt)) {
     return false;
   }
 

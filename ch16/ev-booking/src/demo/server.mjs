@@ -3,9 +3,12 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { parseEnv } from 'node:util';
 import { createPaymentService } from '../booking/payment.ts';
-import { hasApproval, resolveWorkspaceRoot } from '../mcp/approval-path.ts';
-import { createHoldStore, DEPOSIT_WON as amount } from '../mcp/hold-store.ts';
+import { approvalsDir, hasApproval, holdIdSchema } from '../mcp/approval-file.ts';
+import { createHoldStore } from '../mcp/booking-holds.ts';
+import { loadChapterChargers } from '../mcp/chapter-chargers.ts';
+import { bookingDatabasePath, checkoutHost, checkoutOrigin, checkoutPath, checkoutPort } from '../mcp/chapter-checkout.ts';
 
+const amount = 3000;
 const station = '국회도서관 충전기';
 const reservationTime = '2026-12-08 12:00~12:30 KST';
 const price = `${amount.toLocaleString('ko-KR')}원`;
@@ -13,12 +16,20 @@ const api = 'https://api.tosspayments.com/v1/payments';
 const orders = new Map();
 const pendingApprovals = new Map();
 const sessionCookie = 'ev_demo_session';
-const workspaceRoot = resolveWorkspaceRoot();
-const holds = createHoldStore(workspaceRoot);
-const mockApprove = process.env.EV_DEMO_MOCK_APPROVE === '1';
-const seoulTime = new Intl.DateTimeFormat('ko-KR', {
-  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul',
+const kstDateTime = new Intl.DateTimeFormat('sv-SE', {
+  dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Seoul',
 });
+let holds;
+let chargers;
+
+function holdStore() {
+  return holds ??= createHoldStore(bookingDatabasePath, Date.now);
+}
+
+function findOrder(orderId) {
+  return orders.get(orderId) ??
+    (holdIdSchema.safeParse(orderId).success ? holdStore().checkoutOrder(orderId) : undefined);
+}
 
 let env;
 try {
@@ -26,13 +37,24 @@ try {
 } catch {
   env = {};
 }
-const clientKey = process.env.TOSS_CLIENT_KEY ?? env.TOSS_CLIENT_KEY;
-const secretKey = process.env.TOSS_SECRET_KEY ?? env.TOSS_SECRET_KEY;
-const secretReady = /^test_gsk_[\w-]+$/.test(secretKey ?? '');
-const keysReady = /^test_gck_[\w-]+$/.test(clientKey ?? '') && (mockApprove || secretReady);
+const { TOSS_CLIENT_KEY: clientKey, TOSS_SECRET_KEY: secretKey } = env;
+const keysReady = /^test_gck_[\w-]+$/.test(clientKey ?? '') &&
+  /^test_gsk_[\w-]+$/.test(secretKey ?? '');
+
+class TossApiError extends Error {
+  constructor(status, code) {
+    super('토스페이먼츠 API 요청 실패');
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function paymentNotFound(error) {
+  return error instanceof TossApiError && error.status === 404 &&
+    (error.code === 'NOT_FOUND_PAYMENT' || error.code === 'NOT_FOUND_PAYMENT_SESSION');
+}
 
 async function toss(path, { body, idempotencyKey } = {}) {
-  if (!secretReady) throw new Error('토스페이먼츠 테스트 시크릿 키가 필요합니다.');
   const response = await fetch(api + path, {
     method: body ? 'POST' : 'GET',
     headers: {
@@ -43,25 +65,20 @@ async function toss(path, { body, idempotencyKey } = {}) {
     redirect: 'error',
     signal: AbortSignal.timeout(15_000),
   });
-  if (!response.ok) throw new Error('토스페이먼츠 API 요청 실패');
+  if (!response.ok) {
+    const error = await response.json().catch(() => undefined);
+    throw new TossApiError(response.status, error?.code);
+  }
   return response.json();
-}
-
-function findOrder(orderId) {
-  const demoOrder = orders.get(orderId);
-  if (demoOrder) return demoOrder;
-  if (!orderId) return;
-  const hold = holds.get(orderId);
-  if (hold?.session) return { ...hold, orderId, bookingId: hold.holdId, amount };
 }
 
 const payments = createPaymentService({
   now: Date.now,
-  findOrder: async orderId => findOrder(orderId),
-  confirmPayment: request => mockApprove ? Promise.resolve({
-    orderId: request.orderId, paymentKey: request.paymentKey, totalAmount: request.amount,
-    method: '카드', status: 'DONE',
-  }) : toss('/confirm', {
+  findOrder: async orderId => {
+    const order = findOrder(orderId);
+    return order && { ...order, amount };
+  },
+  confirmPayment: request => toss('/confirm', {
     body: request,
     idempotencyKey: createHash('sha256').update(JSON.stringify(request)).digest('hex'),
   }),
@@ -72,12 +89,16 @@ const payments = createPaymentService({
   }),
   confirmBooking: async ({ orderId, paymentKey }) => {
     const demoOrder = orders.get(orderId);
-    if (demoOrder) demoOrder.paymentKey = paymentKey;
-    else holds.confirm(orderId, paymentKey, Date.now);
+    if (demoOrder) {
+      demoOrder.status = 'confirmed';
+    } else if (!(await hasApproval(approvalsDir, orderId)) || !holdStore().confirmCheckout(orderId, paymentKey)) {
+      throw new Error('임시 확보를 확정할 수 없습니다.');
+    }
   },
-  flagRefundForReview: async ({ orderId }) => {
+  flagRefundForReview: async ({ orderId, paymentKey }) => {
     const demoOrder = orders.get(orderId);
     if (demoOrder) demoOrder.status = 'refund_review_required';
+    else holdStore().settleCheckout(orderId, paymentKey, 'refund_review_required');
   },
 });
 
@@ -115,21 +136,17 @@ function page(title, content) {
   ${content}</main></body></html>`;
 }
 
-function orderSummary(order) {
-  const charger = order?.chargerId ?? station;
-  const time = order?.holdId
-    ? seoulTime.formatRange(order.startsAt, order.endsAt) + ' KST'
-    : reservationTime;
+function orderSummary(details) {
   return `<section class="card order"><h2>예약 정보</h2><dl>
-    <div><dt>${order?.holdId ? '충전기 ID' : '충전소'}</dt><dd>${escape(charger)}</dd></div>
-    <div><dt>예약 시간</dt><dd>${escape(time)}</dd></div>
-    ${order?.orderId ? `<div><dt>주문 ID</dt><dd>${escape(order.orderId)}</dd></div>` : ''}
+    <div><dt>충전소</dt><dd>${escape(details?.station ?? station)}</dd></div>
+    ${details ? `<div><dt>충전기</dt><dd>${escape(details.chargerId)}</dd></div>` : ''}
+    <div><dt>예약 시간</dt><dd>${escape(details?.reservationTime ?? reservationTime)}</dd></div>
     <div class="total"><dt>예약금</dt><dd>${price}</dd></div>
   </dl></section>`;
 }
 
-function checkout(order) {
-  return page('충전 예약 결제', orderSummary(order) + (keysReady && order?.session ? `
+function checkout(order, details = order?.details) {
+  return page('충전 예약 결제', orderSummary(details) + (order ? `
     <section class="card"><h2>결제 수단</h2>
       <p class="status" id="widget-status" role="status">결제 위젯을 불러오는 중입니다.</p>
       <div id="payment-method"></div><div id="agreement"></div>
@@ -154,6 +171,13 @@ function checkout(order) {
           button.disabled = true;
           status.textContent = '';
           try {
+            if (${Boolean(order.holdId)}) {
+              const available = await fetch(location.pathname, { cache: 'no-store' });
+              if (!available.ok) {
+                status.textContent = '임시 확보가 만료됐거나 승인이 철회되었습니다.';
+                return;
+              }
+            }
             const selected = methods.getSelectedPaymentMethod();
             if (selected?.method !== 'CARD' || selected.card?.easyPay) {
               status.textContent = '신용·체크카드를 선택해 주세요.';
@@ -161,9 +185,9 @@ function checkout(order) {
             }
             await widgets.requestPayment({
               orderId: ${JSON.stringify(order.orderId)},
-              orderName: ${JSON.stringify(order.holdId ? '전기차 충전 예약금' : station + ' 예약금')},
+              orderName: document.querySelector('.order dd').textContent + ' 예약금',
               successUrl: location.origin + '/success',
-              failUrl: location.origin + '/fail',
+              failUrl: location.origin + ${JSON.stringify(order.holdId ? '/fail?orderId=' + order.orderId : '/fail')},
             });
           } catch {
             status.textContent = '결제 요청을 완료하지 못했습니다. 결제 수단과 약관을 확인해 주세요.';
@@ -182,50 +206,117 @@ function checkout(order) {
     </section>`));
 }
 
-function resultPage(title, message, details = '') {
+function resultPage(title, message, details = '', back = '/') {
   return page(title, `<section class="card"><h2>처리 결과</h2><p class="message">${message}</p>
-    ${details}<a class="back" href="/">주문 페이지로 돌아가기</a></section>`);
+    ${details}<a class="back" href="${back}">주문 페이지로 돌아가기</a></section>`);
 }
 
-function sessionFrom(request, cookieName = sessionCookie) {
-  return request.headers.cookie?.match(new RegExp(`(?:^|;\\s*)${cookieName}=([a-f0-9-]{36})(?:;|$)`))?.[1];
+function sessionFrom(request) {
+  return request.headers.cookie?.match(new RegExp(`(?:^|;\\s*)${sessionCookie}=([a-f0-9-]{36})(?:;|$)`))?.[1];
 }
 
-function holdCookie(holdId) {
-  return `${sessionCookie}_${holdId}`;
-}
-
-function confirmed(order) {
-  return resultPage('결제 승인 완료', '3,000원 카드 결제가 승인되어 시연 예약이 확정되었습니다.', orderSummary(order));
-}
-
-function settleOrder(order, paymentKey) {
-  const { bookingId, orderId } = order;
-  if (order.paymentKey) {
-    return { status: order.paymentKey === paymentKey ? 'completed' : 'rejected' };
+async function showHoldCheckout(holdId, request, headers) {
+  if (!holdIdSchema.safeParse(holdId).success) {
+    return [404, resultPage('임시 확보를 찾을 수 없습니다', '예약 요청에서 받은 결제 링크를 확인해 주세요.')];
   }
+  const store = holdStore();
+  const hold = store.find(holdId);
+  if (!hold) return [404, resultPage('임시 확보를 찾을 수 없습니다', '예약 요청에서 받은 결제 링크를 확인해 주세요.')];
 
-  const pending = pendingApprovals.get(orderId);
-  if (pending) return pending.paymentKey === paymentKey ? pending.result : { status: 'rejected' };
+  const expired = () => hold.expiresAt === null || Date.now() >= hold.expiresAt;
+  const expiredPage = () => [410, resultPage('임시 확보가 만료되었습니다', '충전기와 시간을 다시 선택해 주세요.')];
+  if (expired()) return expiredPage();
+  const approved = await hasApproval(approvalsDir, holdId);
+  if (expired()) return expiredPage();
+  if (!approved) return [403, resultPage('터미널 승인 필요', '이 임시 확보를 승인한 뒤 다시 열어 주세요.')];
 
-  const result = payments.handleApproval({ bookingId, orderId, paymentKey, amount })
-    .finally(() => pendingApprovals.delete(orderId));
-  pendingApprovals.set(orderId, { paymentKey, result });
-  return result;
+  const booking = store.findBooking(holdId);
+  if (!booking) return expiredPage();
+  if (booking.charger.operatorId === 'demo') {
+    return [409, resultPage('이전 시연용 임시 확보입니다', '11장 데이터에서 충전기를 다시 검색하고 확보해 주세요.')];
+  }
+  chargers ??= loadChapterChargers();
+  const { operatorId, stationId, chargerId } = booking.charger;
+  const selected = chargers.find(({ charger }) =>
+    charger.operatorId === operatorId && charger.stationId === stationId && charger.chargerId === chargerId
+  );
+  if (expired()) return expiredPage();
+  if (!selected) return [404, resultPage('충전기를 찾을 수 없습니다', '현재 데이터에서 충전기 정보를 확인할 수 없습니다.')];
+  const details = {
+    station: selected.name,
+    chargerId,
+    reservationTime: `${kstDateTime.format(booking.startsAt)} ~ ${kstDateTime.format(booking.endsAt)} KST`,
+  };
+  if (!keysReady) return [200, checkout(undefined, details)];
+
+  // The hold ID is also the order ID so refreshes cannot mint a second payable order.
+  const currentSession = sessionFrom(request);
+  const session = currentSession ?? randomUUID();
+  const order = store.openCheckout(holdId, session, details);
+  if (!order || expired()) return expiredPage();
+  if (order.session !== session) {
+    return [403, resultPage('주문 세션을 확인할 수 없습니다', '이 결제 링크를 처음 열었던 브라우저에서 다시 열어 주세요.')];
+  }
+  if (order.status !== 'held') {
+    return [409, resultPage('이미 처리된 결제 요청입니다', '기존 결제 결과를 확인해 주세요.', orderSummary(order.details))];
+  }
+  if (!currentSession) headers['Set-Cookie'] = `${sessionCookie}=${session}; HttpOnly; SameSite=Lax; Path=/`;
+  return [200, checkout(order)];
 }
 
-async function approve(url, request) {
+async function approveHoldOrder(order, paymentKey) {
+  const { orderId, bookingId } = order;
+  const store = holdStore();
+  let approved = false;
+  if (order.status === 'held' || order.status === 'pending') {
+    approved = await hasApproval(approvalsDir, orderId);
+    order = store.checkoutOrder(orderId);
+    if (order.status === 'held') {
+      if (!approved) return { status: 'rejected' };
+      store.bindCheckoutPayment(orderId, paymentKey);
+      order = store.checkoutOrder(orderId);
+    }
+  }
+  if (order.paymentKey !== paymentKey) return { status: 'rejected' };
+  if (order.status === 'confirmed') return { status: 'completed' };
+  if (order.status !== 'pending') return { status: order.status };
+
+  const attempt = orderId + ':' + paymentKey;
+  let pending = pendingApprovals.get(attempt);
+  if (!pending) {
+    // Without current approval, only reconcile an earlier attempt that Toss already approved.
+    const request = approved
+      ? payments.handleApproval({ bookingId, orderId, paymentKey, amount })
+      : payments.handleWebhook({ eventType: 'PAYMENT_STATUS_CHANGED', data: { orderId, paymentKey } });
+    pending = request.then((result) => {
+      if (result.status === 'refunded' || result.status === 'refund_review_required') {
+        store.settleCheckout(orderId, paymentKey, result.status);
+      }
+      return result;
+    }).catch((error) => {
+      if (!paymentNotFound(error)) throw error;
+      // Only a definitive confirmation rejection releases the binding for a new key.
+      if (approved) store.releaseCheckoutPayment(orderId, paymentKey);
+      return { status: 'rejected' };
+    }).finally(() => pendingApprovals.delete(attempt));
+    pendingApprovals.set(attempt, pending);
+  }
+  return pending;
+}
+
+async function approve(url, session) {
   const orderId = url.searchParams.get('orderId');
   const order = findOrder(orderId);
   const paymentKey = url.searchParams.get('paymentKey');
-  const valid = order && sessionFrom(request, order.holdId ? holdCookie(order.holdId) : sessionCookie) === order.session &&
-    paymentKey && paymentKey.length <= 200 &&
+  const valid = order && session === order.session && paymentKey && paymentKey.length <= 200 &&
     url.searchParams.get('amount') === String(amount);
-  const result = valid ? await settleOrder(order, paymentKey) : { status: 'rejected' };
+  const result = !valid ? { status: 'rejected' } : order.holdId ?
+    await approveHoldOrder(order, paymentKey) :
+    await payments.handleApproval({ bookingId: order.bookingId, orderId, paymentKey, amount });
 
   switch (result.status) {
     case 'completed':
-      return [200, confirmed(order)];
+      return [200, resultPage('결제 승인 완료', '3,000원 카드 결제가 승인되어 시연 예약이 확정되었습니다.', orderSummary(order.details))];
     case 'refunded':
       return [200, resultPage('결제 취소 완료', '예약은 확정되지 않았습니다. 승인된 3,000원을 전액 취소했습니다.')];
     case 'refund_review_required':
@@ -233,30 +324,6 @@ async function approve(url, request) {
     default:
       return [400, resultPage('결제 승인 검증 실패', '주문 정보 또는 승인 응답을 확인할 수 없어 예약은 확정되지 않았습니다.')];
   }
-}
-
-function holdUnavailable(code, message) {
-  return resultPage('결제 링크를 열 수 없습니다', message, `<p><code>${code}</code></p>`);
-}
-
-async function openHoldPayment(holdId, headers) {
-  let hold = holds.get(holdId);
-  if (!hold) return [404, holdUnavailable('HOLD_NOT_FOUND', '충전기 임시 확보 내역을 찾을 수 없습니다.')];
-  const approved = !hold.paymentKey && Date.now() < hold.expiresAt &&
-    await hasApproval(workspaceRoot, holdId);
-  if (approved && keysReady) {
-    const checkoutHold = holds.openCheckout(holdId, Date.now);
-    if (checkoutHold) {
-      headers['Set-Cookie'] = `${holdCookie(holdId)}=${checkoutHold.session}; HttpOnly; SameSite=Lax; Path=/`;
-      return [200, checkout({ ...checkoutHold, orderId: holdId })];
-    }
-  }
-
-  hold = holds.get(holdId);
-  if (hold.paymentKey) return [200, confirmed({ ...hold, orderId: holdId })];
-  if (Date.now() >= hold.expiresAt) return [410, holdUnavailable('HOLD_EXPIRED', '충전기 임시 확보 시간이 지났습니다.')];
-  if (!approved) return [403, holdUnavailable('APPROVAL_REQUIRED', '터미널에서 이 점유를 승인해 주세요.')];
-  return [503, checkout({ ...hold, orderId: holdId })];
 }
 
 createServer(async (request, response) => {
@@ -268,7 +335,7 @@ createServer(async (request, response) => {
   const send = (status, html) => response.writeHead(status, headers).end(html);
 
   try {
-    const url = new URL(request.url, 'http://localhost:5180');
+    const url = new URL(request.url, checkoutOrigin);
     if (request.method !== 'GET') {
       headers.Allow = 'GET';
       return send(405, resultPage('지원하지 않는 요청', '주문 페이지에서 다시 시도해 주세요.'));
@@ -282,24 +349,26 @@ createServer(async (request, response) => {
       headers['Set-Cookie'] = `${sessionCookie}=${session}; HttpOnly; SameSite=Lax; Path=/`;
       return send(200, checkout(order));
     }
-    if (url.pathname.startsWith('/payment/')) {
-      const [status, html] = await openHoldPayment(url.pathname.slice('/payment/'.length), headers);
+    if (url.pathname.startsWith(checkoutPath)) {
+      const [status, html] = await showHoldCheckout(url.pathname.slice(checkoutPath.length), request, headers);
       return send(status, html);
     }
     if (url.pathname === '/fail') {
       const code = escape(url.searchParams.get('code') ?? '');
       const message = escape(url.searchParams.get('message') ?? '');
+      const order = findOrder(url.searchParams.get('orderId'));
+      const back = order?.holdId && order.session === sessionFrom(request) ? checkoutPath + order.holdId : '/';
       return send(200, resultPage('결제 실패', '예약은 확정되지 않았습니다.', `
         <dl class="reason"><div><dt>오류 코드</dt><dd>${code}</dd></div>
-        <div><dt>오류 메시지</dt><dd>${message}</dd></div></dl>`));
+        <div><dt>오류 메시지</dt><dd>${message}</dd></div></dl>`, back));
     }
     if (url.pathname === '/success') {
       if (!keysReady) return send(503, resultPage('결제 설정 필요', '주문서형 테스트 키를 설정한 뒤 다시 시작해 주세요.'));
-      const [status, html] = await approve(url, request);
+      const [status, html] = await approve(url, sessionFrom(request));
       return send(status, html);
     }
     return send(404, resultPage('페이지를 찾을 수 없습니다', '주문 페이지로 돌아가 주세요.'));
   } catch {
     return send(502, resultPage('결제 승인 확인 실패', '토스페이먼츠 승인 결과를 확인하지 못했습니다. 이 페이지를 새로고침해 다시 확인해 주세요.'));
   }
-}).listen(5180, '127.0.0.1', () => console.log('결제 위젯 시연 · http://127.0.0.1:5180'));
+}).listen(checkoutPort, checkoutHost, () => console.log(`결제 위젯 시연 · ${checkoutOrigin}`));
