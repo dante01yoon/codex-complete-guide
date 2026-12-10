@@ -1,5 +1,21 @@
 본문에서 코덱스에게 보낸 프롬프트를 순서대로 모았습니다. 본문 [나] 블록과 글자까지 같습니다.
 
+## 16.2 커스텀 에이전트 실행과 /subagents 확인
+
+예시 에이전트 파일: `ch16/examples/booking_rule_checker.toml` (15장 최종 `ev-booking` 복사본의 `.codex/agents/booking_rule_checker.toml`에 복사해 사용)
+
+프롬프트(챗GPT 앱 · 코덱스 CLI 공통):
+
+```text
+booking_rule_checker 에이전트로 환불 규칙 코드를 검토해 줘. 파일은 고치지 마.
+```
+
+CLI 서브에이전트 목록 확인:
+
+```text
+/subagents
+```
+
 ## 16.3 병렬 검토
 
 ```text
