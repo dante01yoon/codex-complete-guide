@@ -5,8 +5,3 @@ cwd = "/내경로/ev-booking"
 
 [mcp_servers.ev_booking.tools.request_payment_link]
 approval_mode = "prompt"
-
-# 11장 원본 전체 데이터를 쓰거나 점유 DB 위치를 바꿀 때만 선택해 지정합니다.
-# [mcp_servers.ev_booking.env]
-# EV_BOOKING_DATA_DIR = "/내경로/ev-map/data"
-# EV_BOOKING_MCP_DB = "/내경로/ev-booking/.codex/mcp-holds.sqlite"

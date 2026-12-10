@@ -75,7 +75,8 @@ async function main() {
   if (typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,127}$/.test(code)) {
     report.apiCode = code;
   }
-  if (response.status === 404 && code === 'NOT_FOUND_PAYMENT') {
+  // Both not-found codes are returned only after the secret key is accepted.
+  if (response.status === 404 && (code === 'NOT_FOUND_PAYMENT' || code === 'NOT_FOUND_PAYMENT_SESSION')) {
     report.authentication = 'PASS';
     report.reason = 'NONEXISTENT_PAYMENT_REJECTED_AFTER_AUTHENTICATION';
   } else {
