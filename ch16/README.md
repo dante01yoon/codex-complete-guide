@@ -8,6 +8,7 @@
 ## 주요 구성
 - `prompts.md` — 본문에서 실제로 보낸 `[나]` 프롬프트 목록
 - `examples/booking_rule_checker.toml` — 16.2 커스텀 에이전트 실습용 읽기 전용 검토 에이전트 예시(15장 `ev-booking` 복사본의 `.codex/agents/`에 넣어 사용)
+- `examples/demo_copy_checker.toml` — 16.3 디스패처 실습용 두 번째 커스텀 에이전트 예시(`booking_rule_checker.toml`과 함께 `.codex/agents/`에 넣어 사용)
 - `ev-booking/.codex/agents/{ev_planner,ev_test_writer,ev_implementer,ev_reviewer}.toml`: 필수 필드(`name`, `description`, `developer_instructions`)와 모델 지정(`ev_reviewer`만 `gpt-6.2-astra` `high`, `sandbox_mode` 미사용)
 - `ev-booking/.codex/harness.mjs`: 14장 테스트 보호 + 16장 `.codex/approvals` 쓰기 및 `npm run approve` 실행 거부 추가
 - `ev-booking/.codex/config.toml`: `ev_booking` MCP 서버 등록 예시(`/내경로/ev-booking`을 내 폴더 경로로 바꿔 사용, `request_payment_link`에 `approval_mode = "prompt"`)
