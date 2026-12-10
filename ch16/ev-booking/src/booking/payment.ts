@@ -26,6 +26,7 @@ type PaymentWebhook = {
 };
 
 type RefundRequest = { paymentKey: string; amount: number };
+type RefundAttempt = 'reserved' | 'exhausted' | 'refunded' | 'refund_review_required';
 
 type PaymentDependencies = {
   now: () => number;
@@ -37,6 +38,9 @@ type PaymentDependencies = {
   // Commit the booking and its payment together, enforcing booking constraints atomically.
   // Reject only when the booking was not committed.
   confirmBooking: (request: ApprovalRequest) => Promise<void>;
+  confirmBookingAt?: (request: ApprovalRequest, receivedAt: number) => Promise<void>;
+  reserveRefundAttempt?: (request: ApprovalRequest, limit: number) => Promise<RefundAttempt>;
+  recordRefunded?: (request: ApprovalRequest) => Promise<void>;
   flagRefundForReview: (request: ApprovalRequest) => Promise<void>;
 };
 
@@ -64,12 +68,17 @@ export function createPaymentService(dependencies: PaymentDependencies) {
   async function refund(request: ApprovalRequest): Promise<PaymentResult> {
     const { paymentKey, amount } = request;
     for (let attempt = 0; attempt < MAX_REFUND_ATTEMPTS; attempt++) {
+      const reservation = await dependencies.reserveRefundAttempt?.(request, MAX_REFUND_ATTEMPTS);
+      if (reservation === 'refunded' || reservation === 'refund_review_required') return { status: reservation };
+      if (reservation === 'exhausted') break;
       try {
         await dependencies.refundPayment({ paymentKey, amount });
-        return { status: 'refunded' };
       } catch {
         // Retry the same refund up to the policy limit.
+        continue;
       }
+      await dependencies.recordRefunded?.(request);
+      return { status: 'refunded' };
     }
 
     await dependencies.flagRefundForReview(request);
@@ -86,7 +95,8 @@ export function createPaymentService(dependencies: PaymentDependencies) {
     }
 
     try {
-      await dependencies.confirmBooking(request);
+      if (dependencies.confirmBookingAt) await dependencies.confirmBookingAt(request, receivedAt);
+      else await dependencies.confirmBooking(request);
       return { status: 'completed' };
     } catch {
       return refund(request);
@@ -127,6 +137,9 @@ export function createPaymentService(dependencies: PaymentDependencies) {
       settlePayment({ bookingId, orderId, amount, paymentKey }, expiresAt, receivedAt)
     );
     processedPayments.set(paymentKey, { orderId, result });
+    void result.catch(() => {
+      if (processedPayments.get(paymentKey)?.result === result) processedPayments.delete(paymentKey);
+    });
     return result;
   }
 
