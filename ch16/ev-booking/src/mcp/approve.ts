@@ -1,35 +1,34 @@
-import { randomUUID } from 'node:crypto';
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { approvalsDir, holdDatabasePath } from '#src/mcp/demo-state';
-import { createHoldStore } from '#src/mcp/hold-store';
+import { stdin, stdout } from 'node:process';
+import { createInterface } from 'node:readline/promises';
+import { DEFAULT_APPROVALS_DIR, isHoldId, recordApproval } from './approvals.ts';
 
-function approve() {
+async function main() {
   const [holdId, ...extra] = process.argv.slice(2);
-  if (!holdId || extra.length || !/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/.test(holdId)) {
-    throw new Error('사용법: npm run approve -- <holdId>');
+  if (!isHoldId(holdId) || extra.length > 0) {
+    throw new Error('사용법 npm run approve -- <holdId>');
   }
 
-  const holds = createHoldStore(holdDatabasePath, true);
-  const hold = holds.find(holdId);
-  holds.close();
-  if (!hold || Date.now() >= hold.expiresAtMs) throw new Error('승인할 수 있는 임시 점유가 없습니다.');
+  if (!stdin.isTTY || !stdout.isTTY) {
+    throw new Error('대화형 터미널에서 실행하세요.');
+  }
 
-  mkdirSync(approvalsDir, { recursive: true, mode: 0o700 });
-  const pending = join(approvalsDir, `.${randomUUID()}.tmp`);
+  const terminal = createInterface({ input: stdin, output: stdout });
   try {
-    writeFileSync(pending, JSON.stringify({ holdId }), { mode: 0o600, flag: 'wx' });
-    if (Date.now() >= hold.expiresAtMs) throw new Error('임시 점유가 만료되었습니다.');
-    renameSync(pending, join(approvalsDir, `${holdId}.json`));
+    stdout.write(`임시 확보 ${holdId}의 3,000원 테스트 결제 링크 요청을 승인합니다.\n`);
+    const answer = await terminal.question('승인하려면 화면에 표시된 임시 확보 ID를 입력하세요.\n> ');
+    if (answer.trim() !== holdId) {
+      throw new Error('임시 확보 ID가 일치하지 않아 승인 요청을 종료합니다.');
+    }
+    await recordApproval(DEFAULT_APPROVALS_DIR, holdId);
+    stdout.write('승인을 기록했습니다. 임시 확보 기한 안에 결제 링크를 요청하세요.\n');
   } finally {
-    rmSync(pending, { force: true });
+    terminal.close();
   }
-  console.log(`결제 링크 요청을 승인했습니다. ${holdId}`);
 }
 
 try {
-  approve();
+  await main();
 } catch (error) {
-  console.error(error instanceof Error ? error.message : '결제 링크 요청을 승인하지 못했습니다.');
+  console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
 }

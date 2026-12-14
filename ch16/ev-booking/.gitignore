@@ -11,3 +11,5 @@ coverage/
 .idea/
 .env
 artifacts/
+.codex/approvals/
+.codex/mcp-holds.sqlite*

@@ -1,10 +1,10 @@
-type ChargerKey = {
+export type ChargerKey = {
   operatorId: string;
   stationId: string;
   chargerId: string;
 };
 
-type BookingSlot = {
+export type BookingSlot = {
   charger: ChargerKey;
   startsAt: number;
   endsAt: number;
@@ -42,7 +42,8 @@ type WaitlistPayment =
   | { status: 'approved'; amount: number; paymentKey?: string }
   | { status: 'failed' };
 
-const BOOKING_DEPOSIT = 3000;
+export const BOOKING_DEPOSIT = 3000;
+export const HOLD_DURATION_MS = 10 * 60 * 1000;
 const HALF_HOUR_MS = 30 * 60 * 1000;
 const BOOKING_LENGTHS_MS = [HALF_HOUR_MS, 2 * HALF_HOUR_MS, 3 * HALF_HOUR_MS];
 const MAX_ADVANCE_MS = 168 * 60 * 60 * 1000;
@@ -51,28 +52,33 @@ const REGULAR_CHECK_IN_EARLY_MS = 10 * 60 * 1000;
 const REGULAR_CHECK_IN_LATE_MS = 15 * 60 * 1000;
 const WAITLIST_PRIORITY_MS = 10 * 60 * 1000;
 
+export function isBookingTimeValid({
+  startsAt,
+  endsAt,
+  now,
+}: { startsAt: number; endsAt: number; now: number }): boolean {
+  // KST is UTC+09:00, so its half-hour boundaries align with UTC's.
+  return startsAt > now && startsAt <= now + MAX_ADVANCE_MS &&
+    startsAt % HALF_HOUR_MS === 0 && BOOKING_LENGTHS_MS.includes(endsAt - startsAt);
+}
+
+export function isSameCharger(first: ChargerKey, second: ChargerKey): boolean {
+  return first.operatorId === second.operatorId &&
+    first.stationId === second.stationId && first.chargerId === second.chargerId;
+}
+
+export function doBookingSlotsOverlap(first: BookingSlot, second: BookingSlot): boolean {
+  return isSameCharger(first.charger, second.charger) &&
+    first.startsAt < second.endsAt && second.startsAt < first.endsAt;
+}
+
 export function isBookingTimeAvailable({
   request,
   confirmedBookings,
   now,
 }: BookingTimeQuery): boolean {
-  const { charger, startsAt, endsAt } = request;
-
-  // KST is UTC+09:00, so its half-hour boundaries align with UTC's.
-  const validStart = startsAt > now && startsAt <= now + MAX_ADVANCE_MS &&
-    startsAt % HALF_HOUR_MS === 0;
-
-  if (!validStart || !BOOKING_LENGTHS_MS.includes(endsAt - startsAt)) {
-    return false;
-  }
-
-  return !confirmedBookings.some((booking) =>
-    booking.charger.operatorId === charger.operatorId &&
-    booking.charger.stationId === charger.stationId &&
-    booking.charger.chargerId === charger.chargerId &&
-    startsAt < booking.endsAt &&
-    booking.startsAt < endsAt
-  );
+  return isBookingTimeValid({ ...request, now }) &&
+    !confirmedBookings.some((booking) => doBookingSlotsOverlap(request, booking));
 }
 
 export function calculateDriverCancellationRefund({
