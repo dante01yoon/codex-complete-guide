@@ -114,11 +114,26 @@ function runCheck(script) {
   return [`${script} 실패`, output].filter(Boolean).join('\n');
 }
 
+function stopSummary(details) {
+  const lines = details
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => /^(?:test|typecheck)\s+실패|FAIL\s|Test Files\s|Tests\s|AssertionError|Error:|TS\d+/.test(line));
+  return (lines.length > 0 ? lines : details.split('\n').map((line) => line.trim()).filter(Boolean))
+    .slice(0, 4)
+    .join('\n');
+}
+
 function stop(event) {
   const failures = ['test', 'typecheck'].map(runCheck).filter(Boolean);
   if (failures.length === 0) return {};
 
   const details = failures.join('\n\n');
+  if (switchIsOn()) {
+    return {
+      systemMessage: `테스트 작성 단계라 실패는 예상된 결과입니다. 사람이 확인한 뒤 스위치를 끄고 커밋하세요.\n${stopSummary(details)}`,
+    };
+  }
   if (event.stop_hook_active) {
     return { systemMessage: `종료 검사 실패. 이미 한 번 수정 기회를 사용했습니다.\n\n${details}` };
   }
