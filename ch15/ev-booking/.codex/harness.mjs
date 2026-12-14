@@ -33,15 +33,15 @@ function isReadOnlyShell(command) {
   if (/[>$\x60]/.test(command)) return false;
   const segments = command.split(/[\n;|&]+/).map((part) => part.trim()).filter(Boolean);
   return segments.every((part) => {
-    if (/^(?:cat|head|tail|ls|stat|pwd|cd|test)\b/.test(part)) return true;
-    if (/^git\s+(?:diff|status|show|ls-files)\b/.test(part)) {
+    if (/^(?:cat|nl|wc|head|tail|ls|stat|pwd|cd|test|grep)\b/.test(part)) return true;
+    if (/^git\s+(?:diff|status|show|ls-files|log)\b/.test(part)) {
       return !/\s--(?:output|ext-diff|textconv)\b/.test(part);
     }
     if (/^rg\b/.test(part)) return !/\s--pre(?:=|\s|$)/.test(part);
     if (/^find\b/.test(part)) {
       return !/\s-(?:delete|exec|execdir|ok|okdir|fprint|fprint0|fprintf|fls)\b/.test(part);
     }
-    return /^sed\s+-n\s+['"]?[0-9]+(?:,[0-9]+)?p['"]?(?:\s+['"]?(?!-)[\w./-]+['"]?)+$/.test(part);
+    return /^sed\s+-n\b/.test(part) && !/\s-i\b/.test(part);
   });
 }
 

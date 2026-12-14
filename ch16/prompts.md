@@ -2,7 +2,7 @@
 
 ## 16.2 커스텀 에이전트 실행과 /subagents 확인
 
-예시 에이전트 파일: `ch16/examples/booking_rule_checker.toml` (15장 최종 `ev-booking` 복사본의 `.codex/agents/booking_rule_checker.toml`에 복사해 사용)
+예시 에이전트 파일: `ch16/examples/booking_rule_checker.toml` (15장 최종 `ev-booking`을 옆 폴더 `ev-booking-16-2`로 복사해 `ev-booking-16-2/.codex/agents/booking_rule_checker.toml`에 넣어 사용)
 
 프롬프트(챗GPT 앱 · 코덱스 CLI 공통):
 
@@ -38,7 +38,7 @@ CLI 실행 중 서브에이전트 확인:
 
 ## 16.3 디스패처(에이전트 이름 없이 요청)
 
-예시 에이전트 파일: `ch16/examples/booking_rule_checker.toml`, `ch16/examples/demo_copy_checker.toml` (15장 최종 `ev-booking` 복사본의 `.codex/agents/`에 함께 복사해 사용)
+예시 에이전트 파일: `ch16/examples/booking_rule_checker.toml`, `ch16/examples/demo_copy_checker.toml` (`ev-booking-16-2/.codex/agents/`에 함께 복사해 사용; 15장 시연 서버 파일 경로가 다르면 `ch15/ev-booking/src/demo/server.mjs`를 복사하거나 지침의 경로를 내 파일로 맞춤)
 
 프롬프트(챗GPT 앱, GPT-6.2-Sol medium):
 
