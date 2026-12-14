@@ -1,8 +1,12 @@
+import { BOOKING_DEPOSIT, HOLD_DURATION_MS } from './booking-rules.ts';
+
 type PaymentOrder = {
   bookingId: string;
   orderId: string;
   amount: number;
   heldAt: number;
+  expiresAt?: number;
+  confirmedPaymentKey?: string | null;
 };
 
 type ApprovalRequest = {
@@ -49,8 +53,6 @@ type ProcessedPayment = {
   result: Promise<PaymentResult>;
 };
 
-const DEPOSIT = 3000;
-const HOLD_DURATION_MS = 10 * 60 * 1000;
 const MAX_REFUND_ATTEMPTS = 4;
 
 // Services using the same booking adapter share settlements for that adapter's lifetime.
@@ -114,7 +116,7 @@ export function createPaymentService(dependencies: PaymentDependencies) {
 
     // The provider response has now been verified as a valid approval.
     const receivedAt = dependencies.now();
-    const expiresAt = heldAt + HOLD_DURATION_MS;
+    const expiresAt = order.expiresAt ?? heldAt + HOLD_DURATION_MS;
     // Publish the shared result before starting any reservation or refund side effects.
     const result = Promise.resolve().then(() =>
       settlePayment({ bookingId, orderId, amount, paymentKey }, expiresAt, receivedAt)
@@ -128,9 +130,10 @@ export function createPaymentService(dependencies: PaymentDependencies) {
       const { bookingId, orderId, paymentKey, amount } = request;
       const order = await dependencies.findOrder(orderId);
       if (!order || order.orderId !== orderId || order.bookingId !== bookingId ||
-        order.amount !== DEPOSIT || amount !== order.amount || !paymentKey) {
+        order.amount !== BOOKING_DEPOSIT || amount !== order.amount || !paymentKey) {
         return { status: 'rejected' };
       }
+      if (order.confirmedPaymentKey === paymentKey) return { status: 'completed' };
 
       const existing = processedPayments.get(paymentKey);
       if (existing) {
@@ -148,9 +151,10 @@ export function createPaymentService(dependencies: PaymentDependencies) {
 
       const { orderId, paymentKey } = data;
       const order = await dependencies.findOrder(orderId);
-      if (!order || order.orderId !== orderId || order.amount !== DEPOSIT) {
+      if (!order || order.orderId !== orderId || order.amount !== BOOKING_DEPOSIT) {
         return { status: 'rejected' };
       }
+      if (order.confirmedPaymentKey === paymentKey) return { status: 'completed' };
 
       const payment = await dependencies.getPayment(paymentKey);
       return processPayment(order, paymentKey, payment);
