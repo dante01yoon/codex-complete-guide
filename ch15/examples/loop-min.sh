@@ -1,5 +1,5 @@
 #!/bin/bash
-# 사용법: scripts/loop-min.sh "작업 설명" (테스트가 통과할 때까지 최대 3회 수정)
+# 사용법: bash scripts/loop-min.sh "작업 설명" (테스트가 통과할 때까지 최대 3회 수정)
 if npx vitest run > test.log 2>&1; then
   echo "[시작 검사] 테스트 모두 통과: $(grep -E ' Tests ' test.log)"; exit 0
 fi

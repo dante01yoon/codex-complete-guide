@@ -180,6 +180,26 @@ describe('확인 기준 3.3 · 승인 요청과 결제 결과 대조', () => {
 });
 
 describe('확인 기준 3.3 · 중복 승인 응답과 웹훅', () => {
+  it('서비스 재생성 후 만료 시각에 같은 웹훅을 받아도 확정된 결제를 환불하지 않는다', async () => {
+    const fixture = setup();
+    await expect(fixture.receive('승인 응답')).resolves.toMatchObject({ status: 'completed' });
+    fixture.now.mockReturnValue(expiresAt);
+
+    const restarted = createPaymentService({
+      now: fixture.now,
+      findOrder: async (orderId) => orderId === order.orderId ? order : undefined,
+      confirmPayment: fixture.confirmPayment,
+      getPayment: fixture.getPayment,
+      refundPayment: fixture.refundPayment,
+      confirmBooking: fixture.confirmBooking,
+      flagRefundForReview: fixture.flagRefundForReview,
+    });
+    await restarted.handleWebhook(webhook());
+
+    expect(fixture.confirmBooking).toHaveBeenCalledTimes(1);
+    expect(fixture.refundPayment).not.toHaveBeenCalled();
+  });
+
   it.each(channels)('%s으로 기한 전에 확정한 예약은 만료 이후 중복 통지에도 유지한다', async (first) => {
     const fixture = setup();
     const second = first === '승인 응답' ? '웹훅' : '승인 응답';
@@ -214,6 +234,36 @@ describe('확인 기준 3.3 · 중복 승인 응답과 웹훅', () => {
 });
 
 describe('확인 기준 3.3 · 만료 후 승인 환불 재시도', () => {
+  it('만료 전 진행 중 웹훅의 조회가 만료 후 승인으로 끝나면 확정 없이 전액 환불한다', async () => {
+    const fixture = setup();
+    let notifyLookupStarted!: () => void;
+    const lookupStarted = new Promise<void>((resolve) => {
+      notifyLookupStarted = resolve;
+    });
+    let finishLookup!: (payment: typeof approvedPayment) => void;
+    const lateApproval = new Promise<typeof approvedPayment>((resolve) => {
+      finishLookup = resolve;
+    });
+    fixture.getPayment.mockImplementation(() => {
+      notifyLookupStarted();
+      return lateApproval;
+    });
+
+    const earlyWebhook = fixture.service.handleWebhook(webhook({
+      ...approvedPayment, status: 'IN_PROGRESS', approvedAt: '',
+    }));
+    await Promise.race([lookupStarted, earlyWebhook]);
+
+    fixture.now.mockReturnValue(expiresAt + 1);
+    const payment = { ...approvedPayment, approvedAt: new Date(expiresAt + 1).toISOString() };
+    const lateWebhook = fixture.service.handleWebhook(webhook(payment));
+    finishLookup(payment);
+    await Promise.all([earlyWebhook, lateWebhook]);
+
+    expect(fixture.confirmBooking).not.toHaveBeenCalled();
+    expect(fixture.refundPayment).toHaveBeenCalledExactlyOnceWith(fullRefund);
+  });
+
   it('최초 실패와 재시도 3회 실패 후 운영자 확인을 한 번만 기록한다', async () => {
     const fixture = setup(expiresAt);
     fixture.refundPayment.mockRejectedValue(new Error('테스트 환불 실패'));
