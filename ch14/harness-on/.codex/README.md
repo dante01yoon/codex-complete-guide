@@ -19,7 +19,8 @@ rm -f .codex/TEST_WRITING
 echo '{"hook_event_name":"UserPromptSubmit","prompt":"키는 live_abc123이야"}' | node .codex/harness.mjs
 
 # 5. 종료 검사: 테스트·타입 검사가 통과하면 {}, 실패하면 처음엔 decision: "block",
-#    stop_hook_active가 true인 두 번째 실패에서는 systemMessage만 출력
+#    stop_hook_active가 true인 두 번째 실패에서는 systemMessage만 출력.
+#    단, .codex/TEST_WRITING 스위치가 켜져 있으면 실패해도 block하지 않고 systemMessage만 출력
 echo '{"hook_event_name":"Stop","stop_hook_active":false}' | node .codex/harness.mjs
 ```
 

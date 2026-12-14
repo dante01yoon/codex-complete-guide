@@ -15,8 +15,9 @@
 
 ## 테스트 작성 스위치(`.codex/TEST_WRITING`)
 
-- **스위치 켬(기준 쓰기)**: `touch .codex/TEST_WRITING` — `tests/` 파일 작성·수정을 허용합니다.
-- **스위치 끔(기준 잠그고 구현)**: `rm -f .codex/TEST_WRITING` — 테스트 확인 후 스위치를 끄고 커밋하면 `PreToolUse` 훅이 `tests/` 수정 호출을 거부합니다.
+- **스위치 켬(기준 쓰기)**: `touch .codex/TEST_WRITING` — `tests/` 파일 작성·수정을 허용합니다. 이 상태에서는 `Stop` 훅도 테스트 실패를 `decision: "block"`으로 막지 않고 `systemMessage`로 결과만 알리고 끝냅니다.
+- **스위치 끔(기준 잠그고 구현)**: `rm .codex/TEST_WRITING` — 테스트 확인 후 스위치를 끄고 커밋하면 `PreToolUse` 훅이 `tests/` 수정 호출을 거부하고, `Stop` 훅은 첫 실패 시 한 번 수정을 요청합니다.
+- 위 명령은 macOS·Linux 터미널(Windows는 Git Bash) 기준입니다.
 
 ## 주의사항
 
