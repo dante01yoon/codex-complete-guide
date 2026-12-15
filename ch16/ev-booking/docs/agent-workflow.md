@@ -27,7 +27,7 @@ flowchart TD
 | [계획](../.codex/agents/ev_planner.toml) | GPT-6.2 Sol | 작업 ID, 선행 작업 상태, 범위, 확인 기준 번호, 금액·시각 경계, 정책 질문 |
 | [테스트 작성](../.codex/agents/ev_test_writer.toml) | GPT-6.2 Sol | 테스트 diff, 실행 명령과 케이스 이름, 구현 전에 관찰한 실패와 원인 |
 | [구현](../.codex/agents/ev_implementer.toml) | GPT-6.2 Sol | 기준 리비전, 변경 파일, 확인 기준별 관찰 결과, 미실행 항목과 사유 |
-| [리뷰](../.codex/agents/ev_reviewer.toml) | GPT-6.3 Astra | 발견 사항별 심각도, 파일·줄, 실패 조건과 영향, 확인 기준 번호, 검증 공백 |
+| [리뷰](../.codex/agents/ev_reviewer.toml) | GPT-6.2 Astra | 발견 사항별 심각도, 파일·줄, 실패 조건과 영향, 확인 기준 번호, 검증 공백 |
 
 - 계획은 [PRD](../PRD.md), [확인 기준](../ACCEPTANCE_CRITERIA.md), [작업 목록](../TASKS.md), [구현 전 확인 항목](../OPEN_QUESTIONS.md)을 대조한다. 정책이 바뀌면 주 에이전트가 사용자 답변을 관련 문서에 반영하고 계획을 다시 검토한다.
 - 테스트 작성 스위치 `.codex/TEST_WRITING`은 사용자가 관리한다. 구현 전에 테스트가 기대한 이유로 실패했는지 확인하고 사용자 승인을 기다린다. 수정 뒤에는 해당 검증과 리뷰를 다시 거친다.

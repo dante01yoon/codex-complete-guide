@@ -10,7 +10,7 @@
 | `ev-booking/src/booking/payment.ts` | 결제 승인 요청 검증, 승인·웹훅 결과 반영(중복 보호, 재시작 후 중복 웹훅 보호, 만료 후 조회 완료 차단, 늦은 승인 환불, 3회 재시도 포함) |
 | `ev-booking/src/booking/booking-rules.ts` | 예약·환불·체크인 기본 규칙과 노쇼 자동 취소·대기자 순차 승계 규칙(15분·10분·30분 경계, 승계 결제 중복 승인 보호 포함) |
 | `ev-booking/tests/booking/` | 기존 33개 + 결제 승인·웹훅 25개(초기 23 + 리뷰 회귀 2) + 노쇼·대기자 승계 26개(초기 25 + 리뷰 회귀 1) = 총 **84개** 테스트 |
-| `ev-booking/.codex/harness.mjs`, `hooks.json` | 14장에서 만든 단일 훅 스크립트와 `.codex/TEST_WRITING` 스위치(`nl`·`wc`·`grep`·`git log`·`sed -n` 읽기 명령 허용 보완 포함) |
+| `ev-booking/.codex/harness.mjs`, `hooks.json` | 14장에서 만든 단일 훅 스크립트와 `.codex/TEST_WRITING` 스위치(`nl`·`wc`·`grep`·`git log` 읽기 명령 허용 보완 포함, `sed -n`은 숫자 범위 출력만 허용) |
 | `ev-booking/scripts/toss-auth-probe.mjs` | 토스페이먼츠 테스트 서버 연결 확인(없는 결제로 승인 API를 한 번 호출, 키 출력 금지) |
 | `ev-booking/src/demo/server.mjs` | 토스페이먼츠 결제 위젯 시연 서버(`node src/demo/server.mjs`, `127.0.0.1:5180`) |
 | `ev-booking/demo/server.mjs` | 루프 기록 화면(`node demo/server.mjs`, `127.0.0.1:5181`). `artifacts/loops/`를 읽으므로 루프를 한 번 이상 돌린 뒤 실행 |

@@ -41,7 +41,7 @@ function isReadOnlyShell(command) {
     if (/^find\b/.test(part)) {
       return !/\s-(?:delete|exec|execdir|ok|okdir|fprint|fprint0|fprintf|fls)\b/.test(part);
     }
-    return /^sed\s+-n\b/.test(part) && !/\s-i\b/.test(part);
+    return /^sed\s+-n\s+['"]?[0-9]+(?:,[0-9]+)?p['"]?(?:\s+['"]?(?!-)[\w./-]+['"]?)+$/.test(part);
   });
 }
 
