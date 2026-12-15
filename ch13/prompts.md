@@ -42,6 +42,8 @@ git status --short -- tests/
 
 ## [실습 13] 스펙킷과 TDD로 예약 규칙과 환불 규칙 구현하기(ev-booking)
 
+> 13~16장 실습은 **Node.js 24**를 기준으로 합니다. 시작 전에 터미널에서 `node -v`로 버전을 확인하세요.
+
 ### 01. 스펙킷 CLI 설치
 ```sh
 uv tool install specify-cli --from git+https://github.com/github/spec-kit.git@v1.1.0
@@ -51,6 +53,8 @@ uv tool install specify-cli --from git+https://github.com/github/spec-kit.git@v1
 ```sh
 git init
 specify init --here --integration codex --integration-options="--skills"
+git add .
+git commit -m "docs: 초기 문서와 스펙킷 설정 추가"
 ```
 
 ### 03. 헌법 작성 요청
@@ -109,6 +113,7 @@ $speckit-implement 먼저 예약 겹침 규칙까지만 진행해 줘. 테스트
 ```
 
 ### 12. Superpowers TDD 스킬로 체크인 가능 시각 규칙 추가(새 채팅, 29→33개)
+(먼저 앱 왼쪽 사이드바의 `[플러그인]` 또는 `설정 ➝ 플러그인`의 `[디렉터리 찾아보기]`에서 `superpowers`를 설치해 활성화하세요. `@vitest/ui`를 설치했다면 `package.json` 변경도 먼저 커밋해 두세요.)
 ```text
 $test-driven-development 확인 기준 문서에 있는 일반 예약의 체크인 가능 시각 규칙을 구현해 줘.
 ```

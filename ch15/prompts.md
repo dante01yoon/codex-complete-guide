@@ -40,8 +40,8 @@ wait
 (cd ../best-demo-b && codex exec -s workspace-write "취소 안내 문구 테스트를 통과하도록 환불 안내 함수를 구현해 줘. 기존 환불 규칙을 재사용하고 테스트 파일은 고치지 마." < /dev/null) &
 wait
 # 실행 뒤 각 워크트리에서 테스트 변경 여부 확인
-(cd ../best-demo-a && git diff --stat <승인-커밋> -- tests/ && git status --short -- tests/)
-(cd ../best-demo-b && git diff --stat <승인-커밋> -- tests/ && git status --short -- tests/)
+(cd ../best-demo-a && git diff --stat <승인 커밋> -- tests/ && git status --short -- tests/)
+(cd ../best-demo-b && git diff --stat <승인 커밋> -- tests/ && git status --short -- tests/)
 ```
 
 ### 취소 전 안내 화면 요청

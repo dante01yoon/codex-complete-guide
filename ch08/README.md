@@ -4,8 +4,8 @@
 
 | 파일 | 내용 |
 |---|---|
-| `recommend.mjs` | 08.4 구조화된 출력 예제. 오픈라우터 모델(`openai/gpt-4.1-nano`)에게 서울 도서관을 추천받아 `name`, `district`, `reason` 세 칸의 JSON으로 받습니다. |
-| `package.json` | 예제에 필요한 패키지(`openai`, `zod`) |
+| `recommend.mjs` | 08.4 구조화된 출력 예제. 오픈라우터(`chat/completions` + `json_schema`, `google/gemini-2.5-flash-lite`)로 서울 도서관을 추천받아 `name`, `district`, `reason` 세 칸의 JSON으로 받습니다. |
+| `package.json` | 예제 실행 스크립트(`npm run recommend`, Node.js 내장 `fetch` 사용) |
 
 ## 실행 방법
 
@@ -15,19 +15,18 @@
    OPENROUTER_API_KEY=발급받은-키
    ```
 
-2. 패키지를 설치하고 실행합니다.
+2. 실행합니다.
 
    ```sh
-   npm install
    npm run recommend
    ```
 
 ## 책에서 사용한 프롬프트
 
-챗GPT 앱에서 실습 폴더를 프로젝트로 열고 새 채팅을 시작한 뒤 보냈습니다.
+챗GPT 앱에서 실습 폴더(`ch08-demo`)를 프로젝트로 열고 새 채팅을 시작한 뒤 보냈습니다.
 
 ```text
-.env.local의 OPENROUTER_API_KEY와 openai·zod 패키지로 서울 도서관 한 곳을 name, district, reason JSON 스키마로 추천받는 recommend.mjs를 만들어 실행해줘. 모델은 OpenRouter에서 구조화된 출력을 지원하는 저렴한 openai/ 모델로 골라줘.
+설정한 OpenRouter 키로 서울 도서관 한 곳을 이름·구·추천 이유 형식으로 추천받는 간단한 스크립트를 만들어 실행해줘. 저렴한 모델을 쓰고 키는 보여 주지 마.
 ```
 
 ## 08.3 API 요청 실습

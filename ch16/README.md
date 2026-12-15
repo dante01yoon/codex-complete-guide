@@ -15,7 +15,7 @@
 - `prompts.md` — 본문에서 실제로 보낸 `[나]` 프롬프트 및 별도 읽기 전용 리뷰 명령 목록
 - `examples/booking_rule_checker.toml` — 16.2 커스텀 에이전트 실습용 읽기 전용 검토 에이전트 예시(15장 `ev-booking` 복사본의 `.codex/agents/`에 넣어 사용)
 - `examples/demo_copy_checker.toml` — 16.3 디스패처 실습용 두 번째 커스텀 에이전트 예시(`booking_rule_checker.toml`과 함께 `.codex/agents/`에 넣어 사용)
-- `ev-booking/.codex/agents/{ev_planner,ev_test_writer,ev_implementer,ev_reviewer}.toml`: 필수 필드(`name`, `description`, `developer_instructions`)와 모델 지정(`ev_reviewer`만 `GPT-6.2-Astra`·`high`, `sandbox_mode` 미사용; 서브에이전트는 부모 권한을 물려받으므로 진짜 읽기 전용 리뷰는 별도 `codex exec --sandbox read-only` 세션에서 실행)
+- `ev-booking/.codex/agents/{ev_planner,ev_test_writer,ev_implementer,ev_reviewer}.toml`: 필수 필드(`name`, `description`, `developer_instructions`)와 모델 지정(`ev_reviewer`만 `GPT-6.2-Astra`·`high`, `sandbox_mode` 미사용; 서브에이전트는 부모 권한을 물려받으므로 진짜 읽기 전용 리뷰는 04처럼 별도 `codex exec --sandbox read-only` 세션에서 실행하며, `codex exec`는 `ev_reviewer.toml`을 자동으로 불러오지 않으므로 명령 옵션 또는 `-p` 프로필로 모델과 추론 수준을 지정함)
 - `ev-booking/.codex/harness.mjs`: 14장 테스트 보호(스위치 ON 시 Stop 훅 비차단 `systemMessage`) + 16장 `.codex/approvals` 쓰기 및 `npm run approve` 실행 거부 추가(로컬 문자열 검사 보조 장치이며 `node src/mcp/approve.ts` 직접 실행 우회는 서버 측 권한 분리로 막아야 함)
 - `ev-booking/.codex/config.toml`: `ev_booking` MCP 서버 등록 예시(`/내경로/ev-booking`을 내 폴더 경로로 바꿔 사용, `request_payment_link`에 `approval_mode = "prompt"`)
 - `ev-booking/data/sample/`: 강남역 반경 약 1.5km 충전소 스냅샷(`dashboard.json`, `stations.json`, `status.json`)
