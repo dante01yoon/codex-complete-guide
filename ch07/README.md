@@ -56,7 +56,7 @@ codex plugin marketplace add ./codex-complete-guide/ch07
 codex plugin list --marketplace codex-complete-guide-ch07
 ```
 
-챗GPT 앱의 맞춤 설정 ➝ 플러그인에서 [개인용] 탭을 열면 '프롬프트 키트'가 보입니다. [+]를 눌러 설치하고, 새 채팅에서 `@`로 부르거나 `$prompt-refiner`를 씁니다.
+챗GPT 앱의 왼쪽 사이드바 [플러그인]이나 설정 ➝ 플러그인에서 [디렉터리 찾아보기]를 열고 [개인용] 탭을 선택하면 '프롬프트 키트'가 보입니다. [+]를 눌러 설치하고, 새 채팅에서 `@`로 부르거나 `$prompt-refiner`를 씁니다.
 
 필요 없어지면 다음 명령으로 마켓플레이스를 지웁니다.
 

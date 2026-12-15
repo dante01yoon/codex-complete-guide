@@ -17,10 +17,12 @@
 ## 절별 명령과 요청
 
 ### 02.1 설정 파일
+> **참고 (Codex CLI 0.177.4):** `-c` 옵션은 `codex --help`에서 `Deprecated`로 표시됩니다. `model_reasoning_effort` 같은 기존 항목은 계속 동작하지만, 새 설정은 `config.toml`이나 `--profile`, 전용 옵션(`-m` 등)으로 지정하는 편을 권합니다.
+
 ```sh
 codex --profile fast
-codex -c model_reasoning_effort=low
 codex -m gpt-6.2-astra
+codex -c model_reasoning_effort=low
 ```
 
 ### 02.2 추론 수준 비교
@@ -37,7 +39,7 @@ index.html에서 승리를 판정하는 방법을 세 문장으로 설명해줘.
 codex --search
 ```
 ```text
-npm에 배포된 @openai/codex 패키지의 최신 버전이 무엇인지 웹에서 찾아서 알려줘. 확인한 출처 링크도 함께 적어줘. 파일은 수정하지 말아줘.
+코덱스 CLI의 최신 버전이 몇인지 웹에서 찾아 알려줘. 확인한 출처 링크도 함께 적어줘.
 ```
 
 ### 02.5 멘션과 이미지
@@ -51,7 +53,7 @@ codex "이 스크린샷에서 누가 어떤 줄로 이겼는지, 승리한 칸�
 
 ### 02.6 권한
 ```text
-문서 폴더(~/Documents)에 memo.txt 파일을 만들고 '권한 테스트'라고 한 줄 적어줘.
+내 문서 폴더에 메모 파일을 하나 만들고 권한 테스트라고 한 줄 적어줘.
 ```
 ```sh
 codex --sandbox read-only --ask-for-approval on-request
