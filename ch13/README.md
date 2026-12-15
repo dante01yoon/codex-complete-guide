@@ -4,7 +4,7 @@
 
 `tdd-practice/`는 ‘13.4 코덱스로 TDD 수행하기’와 13.7·13.8에서 쓰는 충전 요금 계산 연습 프로젝트의 시작 상태입니다. 수용 기준(`docs/acceptance.md`)과 개발 환경만 들어 있고 `src/`와 `tests/`는 비어 있습니다. `npm ci`로 설치한 뒤 챗GPT 앱의 [프로젝트 선택]으로 폴더를 열어 책의 순서대로 요청해 보세요.
 
-`ev-booking/`은 12장 결과물(`PRD.md`, `ACCEPTANCE_CRITERIA.md`, `TASKS.md`, `OPEN_QUESTIONS.md`, `AGENTS.md`)에서 이어서 [실습 13]과 13.7 TDD 스킬 실습을 마친 상태의 충전소 예약 서비스입니다. 스펙킷(1.1.0) 설정과 예약 겹침·환불·체크인 규칙 코드·테스트가 더해졌습니다.
+`ev-booking/`은 12장 결과물(`PRD.md`, `ACCEPTANCE_CRITERIA.md`, `TASKS.md`, `OPEN_QUESTIONS.md`, `AGENTS.md`)에서 이어서 [실습 13](01~12단계, Superpowers TDD 스킬 체크인 규칙 포함)을 마친 상태의 충전소 예약 서비스입니다. 스펙킷(1.1.0) 설정과 예약 겹침·환불·체크인 규칙 코드·테스트 33개가 더해졌습니다.
 
 | 파일 | 내용 |
 |---|---|
@@ -51,8 +51,8 @@ npx vitest run
 | 20 | `13-ko_20_vitest_ui_green.png` | [실습 13] 10 Vitest UI 통과(Green) 화면 |
 | 21 | `13-ko_21_refund_verbose.png` | [실습 13] 10 환불·겹침 29개 통과 출력 |
 | 22 | `13-ko_22_mutation_check.png` | [실습 13] 11 변이 점검 결과 |
+| 24 | `13-ko_24_tdd_skill.png` | [실습 13] 12 `$test-driven-development` 체크인 규칙(29→33개) |
 | 23 | `13-ko_23_superpowers_plugin.png` | 13.7 Superpowers 플러그인 설치 |
-| 24 | `13-ko_24_tdd_skill.png` | 13.7 `$test-driven-development` 체크인 규칙 |
 | 25 | `13-ko_25_verification_skill.png` | 13.7 `$verification-before-completion` 검증 |
 | 26 | `13-ko_26_brainstorming_q1.png` | 13.8 `$brainstorming` 첫 번째 질문 |
 | 27 | `13-ko_27_brainstorming_design.png` | 13.8 `$brainstorming` 설계 문서 완성 |
