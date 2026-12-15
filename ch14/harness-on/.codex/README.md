@@ -8,7 +8,7 @@ rm -f .codex/TEST_WRITING
 echo '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"echo x > tests/booking/a.test.ts"}}' | node .codex/harness.mjs
 
 # 2. 읽기 명령은 허용 → {}
-echo '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"cat tests/booking/no-show.test.ts"}}' | node .codex/harness.mjs
+echo '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"cat tests/booking/booking-rules.test.ts"}}' | node .codex/harness.mjs
 
 # 3. 스위치를 켜면 tests/ 수정 허용 → {}
 touch .codex/TEST_WRITING
