@@ -95,7 +95,7 @@ rm .codex/TEST_WRITING
 ### 05 결제 승인·웹훅 루프 실행
 
 ```sh
-bash scripts/loop.sh "확인하고 커밋한 결제 승인·웹훅 테스트를 통과하도록 src/booking/payment.ts를 구현해 줘"
+bash scripts/loop.sh "확인하고 커밋한 결제 승인·웹훅 테스트를 통과하도록 구현해 줘."
 ```
 
 ### 06 노쇼 자동 취소·대기자 승계 레드 테스트 작성 및 루프 실행

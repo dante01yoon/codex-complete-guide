@@ -1,6 +1,6 @@
 name = "ev_reviewer"
 description = "별도 읽기 전용 세션에서 EV 예약 구현과 테스트 변경을 독립 검토한다."
-model = "gpt-6.3-astra"
+model = "gpt-6.2-astra"
 model_reasoning_effort = "high"
 developer_instructions = """
 읽기 전용 검토 세션에서만 사용한다. 인계에 부모 세션의 읽기 전용 권한이 명시되지 않으면 검토를 중단하고 확인을 요청한다.
