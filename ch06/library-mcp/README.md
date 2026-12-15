@@ -19,9 +19,10 @@ npm start
 기존 서버와 함께 사용하려면 `~/.codex/config.toml`에 아래 설정을 추가하고 Codex를 다시 시작하세요. 다른 컴퓨터에서는 두 실행 경로를 설치 위치에 맞게 바꾸세요.
 
 ```toml
-[mcp_servers.library-mcp-local]
+[mcp_servers.library-mcp]
 command = "/Users/내이름/.nvm/versions/node/v24.14.1/bin/node"
 args = ["/Users/내이름/Documents/library-mcp/dist/server.js"]
+default_tools_approval_mode = "prompt"
 ```
 
 ## 도구
