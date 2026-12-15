@@ -20,8 +20,8 @@ npm start
 
 ```toml
 [mcp_servers.library-mcp-local]
-command = "/Users/dante/.nvm/versions/node/v24.14.1/bin/node"
-args = ["/Users/dante/Documents/library-mcp/dist/server.js"]
+command = "/Users/내이름/.nvm/versions/node/v24.14.1/bin/node"
+args = ["/Users/내이름/Documents/library-mcp/dist/server.js"]
 ```
 
 ## 도구
