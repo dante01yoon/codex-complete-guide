@@ -9,7 +9,7 @@
 | `ev-booking/scripts/loop.sh`, `scripts/loop.mjs`, `docs/loop.md` | `codex exec`로 구현하고 수정 직후 `npm test`·`npm run typecheck`로 판정하는 반복 루프. `bash scripts/loop.sh "작업 설명"`. 시작 전 `.codex/TEST_WRITING` 꺼짐·보호 파일(`tests/`, `.codex/`, `AGENTS.md`, `package.json`, `tsconfig.json`; 별도 `vitest.config.ts`가 있는 프로젝트는 함께 추가) 미커밋 변경 확인. 최대 5바퀴, 20분, 같은 테스트 3바퀴 연속 실패, 보호 파일 변경, `PreToolUse` 차단 시 중단. 기록은 `artifacts/loops/`에 저장 |
 | `ev-booking/src/booking/payment.ts` | 결제 승인 요청 검증, 승인·웹훅 결과 반영(중복 보호, 재시작 후 중복 웹훅 보호, 만료 후 조회 완료 차단, 늦은 승인 환불, 3회 재시도 포함) |
 | `ev-booking/src/booking/booking-rules.ts` | 예약·환불·체크인 기본 규칙과 노쇼 자동 취소·대기자 순차 승계 규칙(15분·10분·30분 경계, 승계 결제 중복 승인 보호 포함) |
-| `ev-booking/tests/booking/` | 기존 33개 + 결제 승인·웹훅 25개(초기 23 + 리뷰 회귀 2) + 노쇼·대기자 승계 26개(초기 25 + 리뷰 회귀 1) = 총 **84개** 테스트 |
+| `ev-booking/tests/booking/` | 기존 33개 + 결제 승인·웹훅 25개(초기 23 + 리뷰 회귀 2) + 노쇼·대기자 승계 26개(초기 25 + 리뷰 회귀 1) = 총 **84개** 테스트(본문 03단계 프롬프트로 직접 생성하면 19개→05단계 52개 기준이며, 이 저장소의 `payment-approval-webhook.test.ts`를 그대로 복사하면 리뷰 회귀 2건이 포함된 25개→58개 기준) |
 | `ev-booking/.codex/harness.mjs`, `hooks.json` | 14장에서 만든 단일 훅 스크립트와 `.codex/TEST_WRITING` 스위치(`nl`·`wc`·`grep`·`git log` 읽기 명령 허용 보완 포함, `sed -n`은 숫자 범위 출력만 허용) |
 | `ev-booking/scripts/toss-auth-probe.mjs` | 토스페이먼츠 테스트 서버 연결 확인(없는 결제로 승인 API를 한 번 호출, 키 출력 금지) |
 | `ev-booking/src/demo/server.mjs` | 토스페이먼츠 결제 위젯 시연 서버(`node src/demo/server.mjs`, `127.0.0.1:5180`) |
