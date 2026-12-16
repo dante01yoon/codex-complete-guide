@@ -13,6 +13,7 @@
 | `team-kanban/src/account.jsx` | 로그인·회원가입 화면, 상단 헤더, 이메일 멤버 초대 다이얼로그 |
 | `team-kanban/src/board.js` | Supabase 조회·카드 저장·Realtime 구독·멤버 초대/수락 로직 |
 | `team-kanban/tests/board-authorization.sql` | 4역할(소유자·멤버·비멤버·비로그인) 실제 DB 권한 검증 SQL(36개 검사, 롤백) |
+| `supabase/schema.sql` | 6개 테이블(`boards`·`board_members`·`columns`·`cards`·`board_invitations`·`board_revisions`), RLS 정책, Realtime 등록, RPC 함수 참고 SQL |
 
 ## 실습 프롬프트 및 실행 결과 (GPT-6.2-Sol medium)
 
@@ -52,7 +53,7 @@
 
 ## 실행 방법
 
-1. 수파베이스에 프로젝트를 만들고 앱과 함께 생성된 보드·컬럼·카드 및 멤버십 스키마를 준비합니다.
+1. 수파베이스 프로젝트를 만든 뒤, 대시보드의 **SQL Editor**에서 `supabase/schema.sql`을 실행해 테이블·RLS 정책·RPC 함수를 준비합니다(책의 `[실습 09]`~`[실습 10]`을 처음부터 따라 할 때는 코덱스가 `@Supabase` 플러그인으로 직접 만듭니다).
 2. `team-kanban/.env.example`을 `.env.local`로 복사하고 내 프로젝트의 주소와 publishable 키를 넣습니다.
 3. 아래 명령으로 실행합니다.
 

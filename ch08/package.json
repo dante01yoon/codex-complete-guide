@@ -2,10 +2,6 @@
   "name": "ch08-demo",
   "private": true,
   "scripts": {
-    "recommend": "node recommend.mjs"
-  },
-  "dependencies": {
-    "openai": "^7.71.0",
-    "zod": "^4.6.7"
+    "recommend": "node --env-file=.env.local recommend.mjs"
   }
 }
