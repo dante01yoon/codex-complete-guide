@@ -10,7 +10,7 @@
 | `ev-booking/src/booking/payment.ts` | 결제 승인 요청 검증, 승인·웹훅 결과 반영(중복 보호, 재시작 후 중복 웹훅 보호, 만료 후 조회 완료 차단, 늦은 승인 환불, 3회 재시도 포함) |
 | `ev-booking/src/booking/booking-rules.ts` | 예약·환불·체크인 기본 규칙과 노쇼 자동 취소·대기자 순차 승계 규칙(15분·10분·30분 경계, 승계 결제 중복 승인 보호 포함) |
 | `ev-booking/tests/booking/` | 기존 33개 + 결제 승인·웹훅 25개(초기 23 + 리뷰 회귀 2) + 노쇼·대기자 승계 26개(초기 25 + 리뷰 회귀 1) = 총 **84개** 테스트(완성본) |
-| `baseline/tests/booking/` | 본문 `56 → 81 → 84` 흐름을 그대로 재현할 때 쓰는 단계별 기준 테스트 파일. `payment-approval-webhook.test.ts`(23개, 03~05단계 기준 → 기존 33개와 합쳐 **56개**), `no-show-waitlist.test.ts`(25개, 06단계 기준 → 합쳐 **81개**). 03단계 프롬프트로 직접 생성한 19개로 진행하면 05단계 **52개**가 정상 |
+| `baseline/tests/booking/` | 본문 `56 → 81 → 84` 흐름을 그대로 재현할 때 쓰는 단계별 기준 테스트 파일. `payment-approval-webhook.test.ts`(23개, 03단계 레드 확인 뒤 스위치를 끄고 커밋하기 전에 `tests/booking/`으로 복사해 함께 커밋 → 05단계에서 기존 33개와 합쳐 **56개**), `no-show-waitlist.test.ts`(25개, 06단계 레드 확인 뒤 스위치를 끄고 커밋하기 전에 `tests/booking/`으로 복사해 함께 커밋 → 합쳐 **81개**). 커밋 뒤에 복사하면 `loop.mjs`가 `tests/` 미커밋 변경(`protected_change`)으로 바로 중단합니다. 03단계 프롬프트로 직접 생성한 19개로 진행하면 05단계 **52개**가 정상 |
 | `ev-booking/.codex/harness.mjs`, `hooks.json` | 14장에서 만든 단일 훅 스크립트와 `.codex/TEST_WRITING` 스위치(`nl`·`wc`·`grep`·`git log` 읽기 명령 허용 보완 포함, `sed -n`은 숫자 범위 출력만 허용) |
 | `ev-booking/scripts/toss-auth-probe.mjs` | 토스페이먼츠 테스트 서버 연결 확인(없는 결제로 승인 API를 한 번 호출, 키 출력 금지) |
 | `ev-booking/src/demo/server.mjs` | 토스페이먼츠 결제 위젯 시연 서버(`node src/demo/server.mjs`, `127.0.0.1:5180`) |
