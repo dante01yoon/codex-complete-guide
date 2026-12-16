@@ -95,5 +95,5 @@ codex exec -s workspace-write "환불 정책이 바뀌었어. 시작 30분 전�
 ```
 ### 맞춤 린트 위반 고치기
 ```sh
-codex exec --sandbox danger-full-access "python3 .codex/harness/harness.py lint 결과의 위반을 고쳐 줘. 고친 뒤 lint와 see를 다시 돌리고, 스크린샷을 직접 열어 확인한 다음 커밋해 줘."
+codex exec --sandbox danger-full-access "방금 맞춤 린트 검사에서 나온 위반을 고쳐 줘. 고친 뒤 린트와 화면 확인을 다시 돌려 스크린샷을 직접 보고 확인한 다음 커밋해 줘."
 ```
