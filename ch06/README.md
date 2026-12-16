@@ -48,16 +48,17 @@ codex mcp login notion_mcp
 
 > **실습 전용입니다.** 이 서버와 데이터, 웹앱은 개인 학습과 실습에만 사용하세요. 서버나 웹앱을 인터넷에 배포하거나, 가공한 데이터를 공개·재배포하지 마세요. 공공데이터마다 이용 조건이 다르고, 조건이나 관련 법령을 어기면 법적 책임을 질 수 있습니다. 실제로 공개하려면 데이터 페이지의 이용 조건을 먼저 확인하세요. 이 서버는 전화번호 열을 읽지 않습니다.
 
-저장소에는 원본 CSV와 수집한 JSON(`web/libraries.json`)을 넣지 않았습니다. 직접 내려받고 만들어 보세요.
+저장소에는 공공데이터포털 원본 CSV는 넣지 않았고, 실습으로 수집한 예시 데이터(`web/libraries.json`)만 웹앱 실행 확인용으로 포함했습니다. MCP 서버를 직접 돌리려면 아래 순서대로 원본 CSV를 내려받아 빌드하세요.
 
 ### 1. 데이터 준비와 의존성 설치
 
 1. 공공데이터포털에서 전국도서관표준데이터 CSV를 내려받아 `library-mcp/전국도서관표준데이터.csv`로 저장합니다. 파일은 CP949로 인코딩되어 있습니다.
-2. 의존성을 설치합니다.
+2. 의존성을 설치하고 TypeScript 서버 코드를 빌드합니다(`dist/server.js` 생성).
 
 ```sh
 cd library-mcp
 npm ci
+npm run build
 ```
 
 ### 2. 챗GPT 앱에 STDIO 서버로 등록
@@ -69,7 +70,7 @@ npm ci
 | Name | `library-mcp` |
 | Type | STDIO |
 | Command to launch | node 실행 파일의 절대 경로(`which node`로 확인) |
-| Arguments | `library-mcp/server.mjs`의 절대 경로 |
+| Arguments | `library-mcp/dist/server.js`의 절대 경로 |
 
 ### 3. 책에서 사용한 프롬프트
 

@@ -5,7 +5,7 @@
 | 파일 | 내용 |
 |---|---|
 | `recommend.mjs` | 08.4 구조화된 출력 예제. 오픈라우터(`chat/completions` + `json_schema`, `google/gemini-2.5-flash-lite`)로 서울 도서관을 추천받아 `name`, `district`, `reason` 세 칸의 JSON으로 받습니다. |
-| `package.json` | 예제 실행 스크립트(`npm run recommend`, Node.js 내장 `fetch` 사용) |
+| `package.json` | 예제 실행 스크립트(`npm run recommend` → `node --env-file=.env.local recommend.mjs`, Node.js 24 내장 `fetch`·`--env-file` 사용으로 별도 패키지 설치 불필요) |
 
 ## 실행 방법
 
