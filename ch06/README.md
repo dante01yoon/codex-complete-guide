@@ -4,7 +4,7 @@
 
 | 폴더·파일 | 내용 |
 |---|---|
-| `README.md` | [실습 06] Notion MCP 연결 방법과 프롬프트 |
+| `README.md` | [실습 06] Notion 연결 방법(플러그인 또는 notion_mcp)과 프롬프트 |
 | `library-mcp/` | 06.5 [심화] 공공 데이터로 만든 MCP 서버와 3D 지도 웹앱 |
 
 인증 정보, API 키, 개인 토큰은 이 자료에 포함하지 않습니다.
@@ -13,15 +13,21 @@
 
 5장 [실습 05]에서 만든 습관 트래커의 인계 노트(`docs/NOTES.md`)를 Notion 페이지로 정리합니다.
 
-### 1. Notion MCP 서버 추가
+### 1. Notion 연결하기
 
-챗GPT 앱에서 [Settings > Plugins > MCPs]를 열고 [Add > Add MCP server]를 누릅니다.
+챗GPT 앱에서는 설정 ➝ 플러그인의 Notion 플러그인을 연결해 따라 하는 편이 가장 간단합니다. 플러그인을 쓰면 아래의 `notion_mcp` 수동 설정은 건너뛰고 3단계로 넘어가세요. Notion 플러그인과 `notion_mcp`는 둘 중 하나만 켜 두세요.
+
+### 2. (선택) notion_mcp를 직접 연결하기
+
+원격 OAuth 서버를 직접 연결하는 과정이 궁금할 때만 따라 합니다. 설정 ➝ 플러그인의 MCP 탭에서 [추가] ➝ [MCP 서버 추가]를 열고 다음과 같이 입력한 뒤 [저장]을 누릅니다.
 
 | 항목 | 값 |
 |---|---|
-| Name | `notion_mcp` |
-| Type | Streamable HTTP |
+| 이름 | `notion_mcp` |
+| 유형 | [스트리밍 가능한 HTTP] |
 | URL | `https://mcp.notion.com/mcp` |
+
+목록에서 `notion_mcp` 옆의 [인증]을 누르면 브라우저에 Notion 승인 화면이 열립니다. 연결할 워크스페이스와 요청 권한, 돌아갈 주소(`http://127.0.0.1`로 시작)를 확인하고 승인합니다.
 
 CLI에서는 다음 명령으로 같은 서버를 추가할 수 있습니다. 앱과 CLI는 `~/.codex/config.toml`을 함께 씁니다.
 
@@ -30,17 +36,23 @@ codex mcp add notion_mcp --url https://mcp.notion.com/mcp
 codex mcp login notion_mcp
 ```
 
-### 2. OAuth로 로그인
-
-목록에서 `notion_mcp` 옆의 [Authenticate]를 누르면 브라우저에 Notion 승인 화면이 열립니다. 연결할 워크스페이스와 요청 권한을 확인하고 승인합니다.
-
 ### 3. 계획을 먼저 확인하고 페이지 만들기
+
+습관 트래커 프로젝트에서 새 채팅을 열고 요청합니다.
 
 ```text
 노션 MCP로 내 워크스페이스에 연결되는지 확인하고, 앞에서 만든 인계 메모를 노션 페이지로 정리해줘. 바로 만들지 말고 페이지 제목과 위치, 구성부터 먼저 보여줘.
 ```
 
-계획을 확인한 뒤 진행하라고 답하면 코덱스가 Notion에 페이지를 만들고 링크를 알려 줍니다. 외부 서비스에 무언가를 만들거나 바꾸는 작업은 이렇게 실행 전에 계획을 먼저 확인하세요.
+계획이 맞으면 진행을 요청합니다.
+
+```text
+좋아, 그 구성대로 만들어줘. 다 만들면 페이지 링크를 알려줘.
+```
+
+외부 서비스에 무언가를 만들거나 바꾸는 작업은 이렇게 실행 전에 계획을 먼저 확인하세요.
+
+책을 쓸 때의 결과(GPT-6.2-Sol(medium)): 연결 확인·구성 제안 28초, 페이지 생성 38초. 촬영 당시에는 직접 추가한 `notion_mcp`가 로그인되지 않아 두 요청 모두 챗GPT 앱의 Notion 플러그인 도구로 실행되었습니다. 실행 뒤에는 결과 화면에서 어떤 도구가 쓰였는지와 Notion에 만들어진 문서를 함께 확인하세요.
 
 ## 06.5 [심화] 공공 데이터로 나만의 MCP 서버 만들기
 
@@ -63,14 +75,13 @@ npm run build
 
 ### 2. 챗GPT 앱에 STDIO 서버로 등록
 
-[Settings > Plugins > MCPs]에서 [Add > Add MCP server]를 열고 다음과 같이 입력합니다.
+설정 ➝ 플러그인의 MCP 탭에서 [추가] ➝ [MCP 서버 추가]를 열고, 유형을 [STDIO]로 두고 다음과 같이 입력합니다.
 
 | 항목 | 값 |
 |---|---|
-| Name | `library-mcp` |
-| Type | STDIO |
-| Command to launch | node 실행 파일의 절대 경로(`which node`로 확인) |
-| Arguments | `library-mcp/dist/server.js`의 절대 경로 |
+| 이름 | `library-mcp` |
+| 실행 명령 | node 실행 파일의 절대 경로(`which node`로 확인, Windows는 `where node`) |
+| 인자 | `library-mcp/dist/server.js`의 절대 경로 |
 
 ### 3. 책에서 사용한 프롬프트
 
