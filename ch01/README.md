@@ -4,7 +4,7 @@ Codex CLI 0.177.4(macOS)과 `GPT-6.2-Sol(medium)`로 실행한 실습 자료입�
 
 ## `/goal`과 Persistent 모드 (0.180.0)
 
-입력창에 `/goal`만 입력하면 GPT-6.3-Astra의 Persistent 모드가 켜집니다. 켜진 뒤 할 일을 보냅니다.
+입력창에 `/goal`만 입력하면 GPT-6.3-Astra의 Persistent 모드가 켜집니다. 다른 모델을 쓰고 있었다면 이어서 나오는 목록에서 [GPT-6.3 Astra]를 고릅니다. 켜진 뒤 할 일을 보냅니다.
 
 ```text
 이 게임이 외부 라이브러리 없이 동작하는지 확인해줘. 파일은 고치지 말고, 확인이 끝나면 결과를 알려줘.
