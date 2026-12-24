@@ -107,7 +107,7 @@ rm .codex/TEST_WRITING
 ```
 
 별도 읽기 전용 리뷰 실행(터미널, OS 수준 `sandbox: read-only`, 최대 2회 상한):
-> `codex-cli 0.177.4`부터 `-c` 옵션은 `Deprecated`로 표시되며, `~/.codex/config.toml` 안의 `[profiles.이름]` 표도 더 이상 지원되지 않습니다(4장 04.2 참고). 4장에서 만든 `~/.codex/review.config.toml` 프로필 파일(`model = "gpt-6.2-astra"`, `model_reasoning_effort = "high"`, `sandbox_mode = "read-only"`)을 두고 아래처럼 `-p review`로 실행합니다. 별도 `codex exec` 세션은 `.codex/agents/ev_reviewer.toml`을 자동으로 불러오지 않으므로 프로필 파일로 같은 모델·추론 기준을 지정합니다.
+> `codex-cli 0.180.0`에서 `-c` 옵션은 `Deprecated`로 표시되며, `~/.codex/config.toml` 안의 `[profiles.이름]` 표도 더 이상 지원되지 않습니다(4장 04.2 참고). 4장에서 만든 `~/.codex/review.config.toml` 프로필 파일(`model = "gpt-6.2-astra"`, `model_reasoning_effort = "high"`, `sandbox_mode = "read-only"`)을 두고 아래처럼 `-p review`로 실행합니다. 별도 `codex exec` 세션은 `.codex/agents/ev_reviewer.toml`을 자동으로 불러오지 않으므로 프로필 파일로 같은 모델·추론 기준을 지정합니다.
 
 ```sh
 codex exec -p review --sandbox read-only "방금 커밋한 테스트 뒤로 바뀐 MCP 예약 구현 코드를 검토해 줘. 파일은 고치지 말고, 놓친 결함이나 승인 우회 위험이 있으면 급한 순서대로 정리해 줘."

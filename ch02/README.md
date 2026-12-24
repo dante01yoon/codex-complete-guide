@@ -17,7 +17,7 @@
 ## 절별 명령과 요청
 
 ### 02.1 설정 파일
-> **참고 (Codex CLI 0.177.4):** `-c` 옵션은 `codex --help`에서 `Deprecated`로 표시됩니다. `model_reasoning_effort` 같은 기존 항목은 계속 동작하지만, 새 설정은 `config.toml`이나 `--profile`, 전용 옵션(`-m` 등)으로 지정하는 편을 권합니다.
+> **참고 (Codex CLI 0.180.0):** `-c` 옵션은 `codex --help`에서 `Deprecated`로 표시됩니다. `model_reasoning_effort` 같은 기존 항목은 계속 동작하지만, 새 설정은 `config.toml`이나 `--profile`, 전용 옵션(`-m` 등)으로 지정하는 편을 권합니다.
 
 ```sh
 codex --profile fast
