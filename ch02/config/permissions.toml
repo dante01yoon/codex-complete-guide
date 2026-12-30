@@ -1,6 +1,6 @@
 # 02.6 권한 설정 예시 (config.toml에 추가)
 
-# 기본 권한(Ask for approval)과 같은 조합
+# [승인 요청](Ask for approval)과 같은 조합
 sandbox_mode = "workspace-write"
 approval_policy = "on-request"
 
