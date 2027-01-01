@@ -39,7 +39,7 @@ wait
 (cd ../best-demo-a && codex exec -s workspace-write "취소 안내 문구 테스트를 통과하도록 환불 안내 함수를 구현해 줘. 기존 환불 규칙을 재사용하고 테스트 파일은 고치지 마." < /dev/null) &
 (cd ../best-demo-b && codex exec -s workspace-write "취소 안내 문구 테스트를 통과하도록 환불 안내 함수를 구현해 줘. 기존 환불 규칙을 재사용하고 테스트 파일은 고치지 마." < /dev/null) &
 wait
-# 실행 뒤 각 워크트리에서 테스트 변경 여부 확인
+# 실행 뒤 각 워크트리에서 테스트가 그대로인지 확인
 (cd ../best-demo-a && git diff --stat <승인 커밋> -- tests/ && git status --short -- tests/)
 (cd ../best-demo-b && git diff --stat <승인 커밋> -- tests/ && git status --short -- tests/)
 ```
@@ -82,11 +82,9 @@ touch .codex/TEST_WRITING
 rm .codex/TEST_WRITING
 ```
 
-### 04 루프 스크립트 작성 요청 (두 차례로 나누어 요청)
+### 04 루프 스크립트에 멈출 조건 넣기
 
-```text
-테스트는 확인하고 커밋했어. 구현은 자동 루프로 돌릴 거야. 테스트가 다 통과할 때까지 codex exec로 고치게 하는 루프 스크립트를 만들어 줘. 바퀴마다 기록도 남기고, 실행은 아직 하지 마.
-```
+먼저 테스트가 다 통과할 때까지 `codex exec`로 고치고 바퀴마다 기록을 남기는 루프 스크립트를 만들되, 실행은 아직 하지 말라고 요청합니다. 이어서 다음처럼 멈출 조건을 덧붙입니다.
 
 ```text
 방금 만든 루프에 멈추는 조건을 넣어 줘. 최대 5바퀴나 20분이 지나면 멈추게 해 줘. 같은 테스트가 세 번 연속 실패하거나 테스트 파일이 바뀌어도 바로 멈추게 해 줘.
