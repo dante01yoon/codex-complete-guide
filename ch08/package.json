@@ -1,7 +1,0 @@
-{
-  "name": "ch08-demo",
-  "private": true,
-  "scripts": {
-    "recommend": "node --env-file=.env.local recommend.mjs"
-  }
-}
